@@ -47,7 +47,7 @@ describe('danger words', () => {
     'I do not know if it is chest pain.', 'It is not just chest pain.', 'No fever but I have trouble breathing.',
     'I had no chest pain yesterday, today I have chest pain.', 'I could not sleep and have chest pain.',
     'No, I have chest pain.', 'The chest pain does not stop.', 'I have not eaten and there is chest pressure.',
-    "I can't walk without chest pain.", 'I cannot take a deep breath without chest pain.', 'No relief from chest pain.', 'Never had this before chest pain.',
+    "I can't walk without chest pain.", 'I cannot take a deep breath without chest pain.', 'No relief from chest pain.', 'No relief from fever or chest pain.', 'I do not want to wait or chest pain.', 'Never had this before chest pain.',
     'Pain in chest.', 'I am not able to breathe.', 'My lips are swelling and I need my EpiPen.', 'No fever chest pain.',
     'I am pregnant and bleeding.', "My face is numb and I can't move my arm.",
     'My child is missing.', 'I lost my son.', "I can't find my daughter.",
@@ -56,6 +56,7 @@ describe('danger words', () => {
   it.each([
     'I do not have chest pain.', 'No chest pain.', 'I have no trouble breathing.', 'I never had a seizure.', 'I do not have chest pain or trouble breathing.',
     "I'm not having chest pain.", "I don't have any chest pain.", 'No chest pain today.', 'My chest x-ray is ready.',
+    'No fever or cough or chest pain.',
     'I need a checkup.', 'I am pregnant.', 'My son lost his ticket.',
   ])('does not flag: %s', (text) => expect(level(text)).toBe('routine'));
 
@@ -110,8 +111,12 @@ describe('details', () => {
       for (const detail of intake.details) expect(intake.sentences[detail.from]).toBeDefined();
     }
   });
-  it.each(['', '   ', '....', '((((', 'a'.repeat(20_000), 'no '.repeat(4000)])('survives odd input %#', (text) => {
+  it.each(['', '   ', '....', '((((', 'a'.repeat(20_000), 'no '.repeat(4000),
+    `no ${'a or an or any or '.repeat(200)}chest pain`, `no ${'fever or '.repeat(500)}chest pain`, 'trouble '.repeat(3000), 'pregnant '.repeat(3000), `I am allergic to ${'penicillin, '.repeat(500)}but no`,
+  ])('survives odd input %#', (text) => {
+    const started = performance.now();
     expect(() => card(text)).not.toThrow();
+    expect(performance.now() - started).toBeLessThan(2000);
   });
 });
 

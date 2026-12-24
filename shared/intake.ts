@@ -64,6 +64,7 @@ const MEDICINE = new RegExp(`\\b(?:${MEDICINES.join('|')})\\b`, 'gi');
 const DOSES = /\b\d+(?:\.\d+)?\s*(?:mg|milligrams?|mcg|micrograms?|ml|milliliters?|units?)\b/gi;
 const SYMPTOMS =
   /\b(?:fever|cough|rash|hives|dizz(?:y|iness)|nausea|vomiting|headache|migraine|sore throat|diarrhea|swelling|(?:stomach|back|ear|tooth|knee|neck|shoulder) ?(?:pain|ache))\b/gi;
+const KNOWN = [...EMERGENCY.map(([pattern]) => pattern), SYMPTOMS];
 const NUMBER = '(?:\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)';
 
 const NEGATION = /\b(?:no|not|none|never|without|cannot|stop(?:ped|ping)?|quit|used to|instead|off|wrong|gives?|gave|makes?|made)\b|n't\b|\b(?:dont|cant|wont|didnt|doesnt)\b/i;
@@ -73,13 +74,20 @@ const NEGATION = /\b(?:no|not|none|never|without|cannot|stop(?:ped|ping)?|quit|u
  * Anything else that holds a danger word ("I can't walk without chest pain",
  * "No relief from chest pain") is treated as danger.
  */
-const DENIAL_BEFORE =
-  /^(?:(?:and|also|so|well)\s+)?(?:(?:I|we|he|she|it|there|my \w+)(?:'m|'re|'s)?\s+)?(?:(?:do|does|did|have|has|had|am|is|are|was|were)(?:\s+not|n't)|dont|didnt|doesnt|(?:have|has|had|am|is|are)?\s*(?:no|never|not))\s+(?:(?:have|has|had|having|feel|feeling|been|any|an?|the)\s+)*(?:(?:\w+\s+){1,4}?or\s+(?:any\s+|an?\s+)?)*$/i;
+const DENIAL_START =
+  /^(?:(?:and|also|so|well)\s+)?(?:(?:I|we|he|she|it|there|my \w+)(?:'m|'re|'s)?\s+)?(?:(?:do|does|did|have|has|had|am|is|are|was|were)(?:\s+not|n't)|dont|didnt|doesnt|(?:(?:have|has|had|am|is|are)\s+)?(?:no|never|not))(?:\s+|$)/i;
+const FILLER = /\b(?:have|has|had|having|feel|feeling|been|any|an?|the)\b/gi;
 const DENIAL_AFTER = /^\s*(?:$|[.,;!?]|(?:or|now|today|yesterday|anymore|at all|but|right now)\b)/i;
 
 function isDenied(sentence: string, index: number, length: number): boolean {
-  const before = sentence.slice(0, index).split(/[,;:]|\bbut\b/i).at(-1) ?? '';
-  return DENIAL_BEFORE.test(before.trimStart()) && DENIAL_AFTER.test(sentence.slice(index + length));
+  const before = (sentence.slice(0, index).split(/[,;:]|\bbut\b/i).at(-1) ?? '').trimStart();
+  const start = DENIAL_START.exec(before);
+  if (!start || !DENIAL_AFTER.test(sentence.slice(index + length))) return false;
+  // "no fever or cough or" + the match: everything listed before it must be a known symptom.
+  const listed = before.slice(start[0].length).split(/\bor\b/i);
+  const last = listed.pop() ?? '';
+  const only = (text: string, known: RegExp[]) => known.reduce((rest, pattern) => rest.replace(new RegExp(pattern.source, 'gi'), ''), text).replace(FILLER, '').trim() === '';
+  return only(last, []) && listed.every((item) => item.trim() !== '' && only(item, KNOWN));
 }
 
 const quote = (sentence: string) => sentence.replace(/[.!]+$/, '');
