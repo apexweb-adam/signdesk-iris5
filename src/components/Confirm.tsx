@@ -44,7 +44,12 @@ export function Confirm({ stage, place, onApprove, onBack }: Props) {
                 autoFocus aria-label={`Line ${index + 1}`} value={line}
                 onChange={(event) => setLines(lines.with(index, event.target.value))}
                 onBlur={() => setEditing(null)}
-                onKeyDown={(event) => event.key === 'Enter' && done(index)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter') return;
+                  // Without this the same key press lands on the button that takes focus, and opens the line again.
+                  event.preventDefault();
+                  done(index);
+                }}
               />
             ) : (
               <button
