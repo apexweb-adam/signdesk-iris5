@@ -202,7 +202,7 @@ mark { background: transparent; color: var(--yellow); text-decoration: underline
 .intake dl > div { padding: 0.4rem 1.1rem; }
 .intake dt { font-size: 0.9rem; color: var(--on-paper-2); }
 .intake dd { font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; }
-.intake .denied dd { color: var(--red); }
+.intake .said-so { grid-column: 1 / -1; }
 .intake h4 { padding: 0.8rem 1.1rem 0; }
 .todo { padding: 0.25rem 1.1rem 0.7rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.5rem 1rem; }
 .todo label { line-height: 1.25; }

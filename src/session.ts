@@ -128,11 +128,13 @@ export function turnOf({ stage, entries }: Session): 'signer' | 'staff' {
  */
 export function intakeOf(entries: Entry[], place: Place): Intake | null {
   const canned = new Set<string>(SIGNER_ANSWERS);
-  const said = entries.filter((entry): entry is SignerEntry => entry.from === 'signer' && !canned.has(entry.text));
+  // A tapped "No" means something only next to the question it answers.
+  const isAnswer = (index: number) => /^(?:Yes|No)$/.test(entries[index]!.text) && /\?\s*$/.test(entries[index - 1]?.from === 'staff' ? entries[index - 1]!.text : '');
+  const said = entries.filter((entry, index): entry is SignerEntry => entry.from === 'signer' && (!canned.has(entry.text) || isAnswer(index)));
   if (said.length === 0) return null;
   const answers = entries.flatMap((entry, index) => {
     const before = entries[index - 1];
-    return entry.from === 'signer' && entry.origin !== 'card' && before?.from === 'staff' ? [{ question: before.text, answer: entry.text }] : [];
+    return entry.from === 'signer' && (entry.origin !== 'card' || isAnswer(index)) && before?.from === 'staff' ? [{ question: before.text, answer: entry.text }] : [];
   });
   return buildIntake(said.map((entry) => entry.text).join('\n'), place, answers);
 }

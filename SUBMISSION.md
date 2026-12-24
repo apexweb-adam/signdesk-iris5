@@ -22,9 +22,9 @@ A sign-first counter for pharmacies, clinics and transit desks. Sign what you ne
 
 Picking up a prescription takes a hearing person two minutes. For a Deaf signer it often means passing notes in a second language, lip-reading, or missing a name called out loud. Interpreters are booked for surgery, not for a refill, and a wrong dose or a lost "not" can do harm.
 
-SignDesk is for Deaf and hard of hearing people who sign, and for the staff across the counter. The customer signs. IRIS 5 writes the English. The customer checks it first, with medicines, numbers and denials underlined, and fixes any line. Only then does staff see it, as a clear card: the request, any danger words, allergies, and what to ask next.
+SignDesk is for Deaf and hard of hearing people who sign, and for the staff across the counter. The customer signs. IRIS 5 writes the English. The customer checks it first, with the medicines, numbers and denials it knows underlined, and fixes any line. Only then does staff see it, as a clear card: the request, any danger words, allergies, and what to ask next.
 
-Staff reply with a tap. The answer fills the customer's side in very large text and in ASL. If staff type "We will call your name", SignDesk warns that this relies on hearing.
+Staff reply with a tap. The answer fills the customer's side in large text and in ASL. If staff type "We will call your name", SignDesk warns that this relies on hearing.
 
 Turns are shown with a pulsing edge, never a sound. "I want an interpreter" and "Emergency" are always one tap away. SignDesk covers short errands. It does not replace interpreters.
 
@@ -60,13 +60,13 @@ Staff to customer: each reply goes to POST /v1/sign/generations (slg.3.md), so t
 
 Learning loop: if the signer agrees, each fixed line goes to POST /v1/feedback with its segment_id and correction.
 
-Soundness: every job has an Idempotency-Key, so a retry is not billed twice. 429, 500 and 503 back off and respect Retry-After. Canceling in the app stops the upload or cancels the job. The server keeps the key, forwards only eight routes, and logs nothing. The inspector shows every call with its status, latency and request-id.
+Soundness: every job has an Idempotency-Key, so a retry is not billed twice. 429, 500 and 503 back off and respect Retry-After. Canceling stops the upload, or cancels the job once it has an id. The server keeps the key, forwards only eight routes, and logs nothing. The inspector shows each visit's last 60 calls with status, latency and request-id.
 
 ## Technical verification (1000)
 
 Public repository: https://github.com/apexweb-adam/signdesk-iris5
 
-1. Open the prototype, add a key and press "API inspector". Run any sample. Every call is listed with its method, path, status, latency and Sign-Speak request-id, which you can match against your usage records. "Copy as curl" gives the same call, with your key and video left out for you to fill in.
+1. Open the prototype, add a key and press "API inspector". Run any sample. The last 60 calls are listed with method, path, status, latency and Sign-Speak request-id, which you can match against your usage records. "Copy as curl" gives the same call, with your key and video left out for you to fill in.
 2. shared/signspeak.ts is the whole client. server/app.ts is the whole proxy.
 3. "npm run verify" checks types, builds, and runs the unit, contract and browser tests. The contract tests use a strict stand-in written from your OpenAPI document. The browser tests check AAA contrast on each screen at 1280 and 375 px.
 4. Demo mode is labelled as simulated on screen, in the inspector and in the printed summary. It refuses to translate a video it cannot read.

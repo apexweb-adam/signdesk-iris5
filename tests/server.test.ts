@@ -132,15 +132,34 @@ describe('proxy', () => {
 
   it('takes feedback on the shared key only for a line it translated', async () => {
     const feedback = (body: string) => fetch(`${base}/api/v1/feedback`, { method: 'POST', body });
-    for (const body of ['{"anything":"at all"}', '[1,2,3]', 'null', '{"segment_id":"seg_of_someone_else","rating":"bad","correction":"x"}']) {
+    const id = { segment_id: ['seg_1'], rating: 'bad', correction: 'x' };
+    for (const body of [JSON.stringify(id), '{"anything":"at all"}', '[1,2,3]', 'null', '{"segment_id":"seg_of_someone_else","rating":"bad","correction":"x"}']) {
       expect(await codeOf(await feedback(body))).toBe('invalid_parameter');
     }
     expect(api.calls).toHaveLength(0);
     const client = new SignSpeakClient({ baseUrl: `${base}/api/v1`, fetch, sleep: async () => {} });
     const result = await client.translate({ model: 'iris.5.glance', input: { data: 'AAAA', mime_type: 'video/mp4' } });
     const segment_id = result.segments![0]!.id;
-    expect(await codeOf(await feedback(JSON.stringify({ segment_id, rating: 'bad', correction: 'x', comment: 'spam' })))).toBe('invalid_parameter');
+    for (const odd of [{ correction: 'x', comment: 'spam' }, { correction: '' }, { segment_id: [segment_id], correction: 'x' }]) {
+      expect(await codeOf(await feedback(JSON.stringify({ segment_id, rating: 'bad', ...odd })))).toBe('invalid_parameter');
+    }
     expect((await feedback(JSON.stringify({ segment_id, rating: 'bad', correction: 'two pills' }))).status).toBe(201);
+  });
+
+  it('reads and cancels on the shared key only jobs made here', async () => {
+    const theirs = (await (await create(undefined, { 'x-signspeak-key': TEST_KEY })).json()) as { id: string };
+    const before = api.calls.length;
+    expect((await fetch(`${base}/api/v1/sign/translations/${theirs.id}`)).status).toBe(404);
+    expect((await fetch(`${base}/api/v1/sign/translations/${theirs.id}/cancel`, { method: 'POST' })).status).toBe(404);
+    expect(api.calls).toHaveLength(before);
+    expect((await fetch(`${base}/api/v1/sign/translations/${theirs.id}`, { headers: { 'x-signspeak-key': TEST_KEY } })).status).toBe(200);
+  });
+
+  it('refuses a list where a word belongs, and an empty reply', async () => {
+    expect(await codeOf(await create({ model: 'iris.5.glance', input: { data: 'AAAA', mime_type: ['video/mp4'] } }))).toBe('invalid_parameter');
+    const empty = await fetch(`${base}/api/v1/sign/generations`, { method: 'POST', body: JSON.stringify({ model: 'slg.3.md', input: { text: ' ' } }) });
+    expect(await codeOf(empty)).toBe('invalid_parameter');
+    expect(api.calls).toHaveLength(0);
   });
 
   it('sends on what it checked, not a repeated field', async () => {

@@ -39,7 +39,7 @@ it('takes turns, keeps the card through a yes or no, and attaches the ASL clip',
     { type: 'say', id: 'c', at: 3, text: 'Yes', origin: 'card' },
   );
   expect(state.entries[1]).toMatchObject({ clipState: 'ready', clip: 'https://x/a.mp4' });
-  expect(intakeOf(state.entries, 'clinic')?.sentences).toEqual(['I have a fever.']);
+  expect(intakeOf(state.entries, 'clinic')?.details.map((detail) => `${detail.label}: ${detail.value}`)).toEqual(['Symptom: fever', 'Reply to "Does it hurt?": Yes']);
   expect(turnOf(state)).toBe('staff');
   expect(reduce(state, { type: 'clip', id: 'b', clip: null }).entries[1]).toMatchObject({ clipState: 'failed' });
 });
@@ -54,6 +54,38 @@ it('adds a later answer to the same card and stops asking for it', () => {
   expect(intake.intent.id).toBe('refill');
   expect(intake.details).toContainEqual({ label: 'Date of birth', value: 'May 4, 1988', from: 1, critical: true });
   expect(intake.ask).toEqual(['What is your full name?']);
+});
+
+it.each([
+  ['What is your date of birth?', 'I have 2 pills left.', ['Supply left: 2 pills left']],
+  ['What is your date of birth?', 'I don\u2019t know, maybe 1988.', ['Reply to "What is your date of birth?": I don\'t know, maybe 1988']],
+  ['How many milligrams is it?', 'I was born 5/4/1988.', ['Date of birth: 5/4/1988']],
+  ['How many milligrams is it?', '10 mg', ['Dose: 10 mg']],
+  ['What is your full name?', 'Ana Lopez', ['Reply to "What is your full name?": Ana Lopez']],
+  ['What is your full name?', 'Why do you need it?', ['Reply to "What is your full name?": Why do you need it?']],
+  ['What is your date of birth?', SCENARIOS[0]!.sentences.join(' '), ['Medicine: lisinopril', 'Dose: 10 milligrams', 'Supply left: two pills left', 'Allergy: penicillin', 'Contact by: Text message']],
+])('never files a reply as something it is not: %s %s', (question, answer, expected) => {
+  const state = play(
+    { type: 'say', id: '1', at: 1, text: 'Hello.', origin: 'typed' },
+    { type: 'reply', id: '2', at: 2, text: question, clip: null, making: false },
+    { type: 'say', id: '3', at: 3, text: answer, origin: 'typed' },
+  );
+  expect(intakeOf(state.entries, 'pharmacy')!.details.map((detail) => `${detail.label}: ${detail.value}`)).toEqual(expected);
+});
+
+it('shows every yes and no next to its own question', () => {
+  const ask = (id: string, text: string): Action => ({ type: 'reply', id, at: 1, text, clip: null, making: false });
+  const say = (id: string, text: string, origin: 'typed' | 'card'): Action => ({ type: 'say', id, at: 1, text, origin });
+  const state = play(
+    say('1', 'I take metformin.', 'typed'), ask('2', 'Do you still take it?'), say('3', 'No', 'card'),
+    ask('4', 'Do you have chest pain?'), say('5', 'No', 'card'), ask('6', 'Please wait.'), say('7', 'Yes', 'card'),
+  );
+  expect(intakeOf(state.entries, 'pharmacy')!.details.map((detail) => `${detail.label}: ${detail.value}`)).toEqual([
+    'Medicine: metformin', 'Reply to "Do you still take it?": No', 'Reply to "Do you have chest pain?": No',
+  ]);
+  expect(intakeOf(state.entries, 'pharmacy')!.urgency.level).toBe('routine');
+  const yes = play(say('1', 'Hello.', 'typed'), ask('2', 'Do you have chest pain?'), say('3', 'Yes', 'card'));
+  expect(intakeOf(yes.entries, 'pharmacy')!.urgency.level).toBe('emergency');
 });
 
 it('does not let a staff reply wipe words the customer is still checking', () => {

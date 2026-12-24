@@ -14,7 +14,7 @@ Built on [Sign-Speak IRIS 5](https://docs.sign-speak.com) for The IRIS 5 Hackath
 2. Look at the lines the customer checks. Tap one to change it, then press **Yes, show staff**.
 3. On the staff side, press a reply. It fills the customer's side.
 
-You do not need to know ASL. Open **API inspector** to see every call.
+You do not need to know ASL. Open **API inspector** to see the calls.
 
 Without a key the samples are simulated, and the screen says so. SignDesk never makes up a translation for a video it cannot read. Record yourself in demo mode and it tells you a key is needed.
 
@@ -46,11 +46,11 @@ npm start              # http://127.0.0.1:8787
 
 ## Why it works this way
 
-**The signer has the last word.** A wrong medicine name or a lost "not" can hurt someone. Nothing reaches staff until the signer approves it. Medicines, numbers, names and denials are underlined, because those are the mistakes that matter.
+**The signer has the last word.** A wrong medicine name or a lost "not" can hurt someone. Nothing reaches staff until the signer approves it. The medicines, numbers, names and denials SignDesk recognizes are underlined, because those are the mistakes that matter.
 
 **Turns are visual.** The side whose turn it is gets a thick pulsing edge and a label. No sound is used anywhere, and the microphone is never opened.
 
-**Staff get a card, not a paragraph.** Fixed rules turn the approved words into a request, an alert when there are danger words, the details and next steps. No second AI is involved. The card grows with the conversation, so a birth date sent as a reply lands next to the refill. A danger word is never dropped: "I can't walk without chest pain" is an emergency, and even "I do not have chest pain" asks staff to check. The rules take a sentence apart only when they understand all of it. Otherwise staff see the customer's own sentence.
+**Staff get a card, not a paragraph.** Fixed rules turn the approved words into a request, an alert when there are danger words, the details and next steps. No second AI is involved. The card grows with the conversation, so a birth date sent as a reply lands next to the refill. A danger word is never dropped: "I can't walk without chest pain" is an emergency, and even "I do not have chest pain" asks staff to check. The rules take a sentence apart only when they understand all of it and the sentence after it. Everything else is on the card in the customer's own words.
 
 **Replies are checked for hearing assumptions.** Type "We will call your name" and SignDesk points out that it relies on hearing. It also flags long sentences and jargon, because English may be the customer's second language.
 
@@ -69,7 +69,7 @@ One typed client runs against all three, so the demo uses the code a live key us
 - [`shared/signspeak.ts`](shared/signspeak.ts): the client. Job polling with backoff, `Idempotency-Key` on every translation and avatar job, `Retry-After`, deadlines, upstream cancel, and one sanitizer for everything the inspector shows.
 - [`shared/simulator.ts`](shared/simulator.ts): answers only for the bundled samples.
 - [`shared/intake.ts`](shared/intake.ts): the rules behind the card.
-- [`server/app.ts`](server/app.ts): the proxy. Forwards eight routes and two model families, limits calls per address, accepts only this app's own requests on a shared key, passes `request-id` back, and logs nothing. It has no login, so put your own access control in front before you host it with a server key.
+- [`server/app.ts`](server/app.ts): the proxy. Forwards eight routes and two model families, limits calls per address, accepts only this app's own requests and jobs on a shared key, passes `request-id` back, and logs nothing. It has no login, so put your own access control in front before you host it with a server key.
 - [`src/`](src): the interface. React, with no other runtime library.
 
 `npm run record-samples` uses a key to replace the placeholder sample clips with avatar signing and the words IRIS 5 returned for it.
@@ -86,7 +86,7 @@ One typed client runs against all three, so the demo uses the code a live key us
 ## Privacy
 
 - The conversation stays in the tab. It is erased when the visit ends, the tab closes, or nobody touches it for six minutes. A visual warning comes one minute before.
-- Video only, never sound. A clip leaves the device only when it is sent for translation.
+- The camera records video only, never sound. An uploaded file is sent as it is. A clip leaves the device only when it is sent for translation.
 - Clips go to Sign-Speak, which keeps results for 30 days ([docs](https://docs.sign-speak.com/guides/jobs)). A real deployment in health care needs its own agreement with Sign-Speak.
 - Corrections go to Sign-Speak only if the signer ticks the box.
 
