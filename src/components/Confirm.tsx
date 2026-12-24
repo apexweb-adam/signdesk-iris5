@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { buildIntake } from '../../shared/intake.ts';
+import { useMemo, useRef, useState } from 'react';
+import { criticalWords } from '../../shared/intake.ts';
 import type { Place } from '../../shared/scenarios.ts';
 import { linesOf, ORIGIN_LABEL, type Stage } from '../session.ts';
 
@@ -13,7 +13,7 @@ interface Props {
 /** Marks the words where a small mistake matters most: medicines, numbers, names, denials. */
 function Marked({ text, words }: { text: string; words: string[] }) {
   const pattern = words.filter(Boolean).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length);
-  const parts = text.split(new RegExp(`(\\b(?:do not|don't|not|no|never|without)\\b${pattern.length ? `|${pattern.join('|')}` : ''})`, 'i'));
+  const parts = text.split(new RegExp(`(\\b(?:cannot|can't|don't|not|no|never|without|stopped)\\b${pattern.length ? `|${pattern.join('|')}` : ''})`, 'i'));
   return <>{parts.map((part, index) => (index % 2 ? <mark key={index}>{part}</mark> : part))}</>;
 }
 
@@ -21,8 +21,13 @@ export function Confirm({ stage, place, onApprove, onBack }: Props) {
   const [lines, setLines] = useState(() => linesOf(stage.result).map((line) => line.text));
   const [editing, setEditing] = useState<number | null>(null);
   const [share, setShare] = useState(false);
+  const refocus = useRef<number | null>(null);
+  const done = (index: number) => {
+    refocus.current = index;
+    setEditing(null);
+  };
   const words = useMemo(
-    () => buildIntake(lines.join(' '), place).details.filter((detail) => detail.critical).map((detail) => detail.value),
+    () => criticalWords(lines.join(' '), place),
     [lines, place],
   );
   const changed = linesOf(stage.result).some((line, index) => line.text !== lines[index]);
@@ -39,10 +44,17 @@ export function Confirm({ stage, place, onApprove, onBack }: Props) {
                 autoFocus aria-label={`Line ${index + 1}`} value={line}
                 onChange={(event) => setLines(lines.with(index, event.target.value))}
                 onBlur={() => setEditing(null)}
-                onKeyDown={(event) => event.key === 'Enter' && setEditing(null)}
+                onKeyDown={(event) => event.key === 'Enter' && done(index)}
               />
             ) : (
-              <button type="button" onClick={() => setEditing(index)}>
+              <button
+                type="button" onClick={() => setEditing(index)}
+                ref={(button) => {
+                  if (!button || refocus.current !== index) return;
+                  refocus.current = null;
+                  button.focus();
+                }}
+              >
                 <span className="sr">Fix line {index + 1}: </span>
                 {line ? <Marked text={line} words={words} /> : <em>Line removed. Tap to write it again.</em>}
               </button>

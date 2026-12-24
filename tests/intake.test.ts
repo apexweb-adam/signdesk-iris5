@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildIntake, checkReply, splitSentences } from '../shared/intake.ts';
+import { buildIntake, checkReply, criticalWords, splitSentences } from '../shared/intake.ts';
 import { SCENARIOS, type Place } from '../shared/scenarios.ts';
 
 const card = (text: string, place: Place = 'clinic') => buildIntake(text, place);
@@ -26,7 +26,7 @@ describe('bundled scenarios', () => {
     expect(intake.intent.id).toBe('check-in');
     expect(intake.urgency).toMatchObject({ level: 'emergency', reason: 'chest pain or tightness', from: 1 });
     const details = intake.details.map((d) => `${d.label}: ${d.value}`);
-    expect(details).toEqual(expect.arrayContaining(['Appointment with: Dr. Rivera', 'Time: 2:30', 'How long: three days', 'Customer says: no fever', 'Medicine: metformin', 'Asked for: ASL interpreter']));
+    expect(details).toEqual(expect.arrayContaining(['Appointment with: Dr. Rivera', 'Time: 2:30', 'How long: three days', 'Customer says: I do not have a fever', 'Medicine: metformin', 'Asked for: ASL interpreter']));
     expect(intake.checklist[0]).toBe('Get medical or emergency help now');
     expect(intake.checklist[1]).toMatch(/interpreter/);
   });
@@ -47,33 +47,46 @@ describe('danger words', () => {
     'I do not know if it is chest pain.', 'It is not just chest pain.', 'No fever but I have trouble breathing.',
     'I had no chest pain yesterday, today I have chest pain.', 'I could not sleep and have chest pain.',
     'No, I have chest pain.', 'The chest pain does not stop.', 'I have not eaten and there is chest pressure.',
-    "I can't walk without chest pain.", 'I am pregnant and bleeding.', "My face is numb and I can't move my arm.",
+    "I can't walk without chest pain.", 'I cannot take a deep breath without chest pain.', 'No relief from chest pain.', 'Never had this before chest pain.',
+    'Pain in chest.', 'I am not able to breathe.', 'My lips are swelling and I need my EpiPen.', 'No fever chest pain.',
+    'I am pregnant and bleeding.', "My face is numb and I can't move my arm.",
     'My child is missing.', 'I lost my son.', "I can't find my daughter.",
   ])('flags: %s', (text) => expect(level(text)).toBe('emergency'));
 
   it.each([
     'I do not have chest pain.', 'No chest pain.', 'I have no trouble breathing.', 'I never had a seizure.', 'I do not have chest pain or trouble breathing.',
+    "I'm not having chest pain.", "I don't have any chest pain.", 'No chest pain today.', 'My chest x-ray is ready.',
     'I need a checkup.', 'I am pregnant.', 'My son lost his ticket.',
   ])('does not flag: %s', (text) => expect(level(text)).toBe('routine'));
 
-  it('shows a denial to staff instead of dropping it', () => {
-    expect(pairs('I do not have chest pain or trouble breathing.')).toEqual(['Customer says: no chest pain', 'Customer says: no trouble breathing']);
+  it('shows a denial to staff word for word', () => {
+    expect(pairs('I do not have chest pain or trouble breathing.')).toEqual(['Customer says: I do not have chest pain or trouble breathing']);
   });
 });
 
 describe('details', () => {
-  it('keeps an allergy apart from a medicine', () => {
-    expect(pairs('I take aspirin. I am allergic to penicillin and sulfa.', 'pharmacy')).toEqual(['Medicine: aspirin', 'Allergy: penicillin and sulfa']);
-    expect(pairs('I am not allergic to penicillin.', 'pharmacy')).toEqual(['Customer says: no allergy to penicillin']);
-    expect(pairs('I have no allergies.', 'pharmacy')).toEqual(['Customer says: no allergies']);
-    expect(pairs('I do not take warfarin.', 'pharmacy')).toEqual(['Customer says: I do not take warfarin']);
-    expect(pairs('I stopped taking lisinopril.', 'pharmacy')).toEqual(['Customer says: I stopped taking lisinopril']);
-    expect(pairs('I stopped lisinopril and started metformin.', 'pharmacy')).toEqual(['Customer says: I stopped lisinopril and started metformin', 'Medicine: metformin']);
-  });
-  it('does not reverse a refusal or a denial', () => {
-    expect(pairs("I don't need an interpreter.")).toEqual(['Customer says: no interpreter needed']);
+  it.each([
+    ['I take aspirin. I am allergic to penicillin and sulfa.', ['Medicine: aspirin', 'Allergy: penicillin and sulfa']],
+    ['I am allergic to penicillin, aspirin, and ibuprofen.', ['Allergy: penicillin, aspirin, and ibuprofen']],
+    ['I have a penicillin allergy.', ['Allergy: I have a penicillin allergy']],
+    ['My allergy is amoxicillin.', ['Allergy: My allergy is amoxicillin']],
+    ['I am allergic to penicillin and I take metformin.', ['Allergy: I am allergic to penicillin and I take metformin']],
+    ["I don't know if I have any allergies.", ["Allergy: I don't know if I have any allergies"]],
+    ['I am not allergic to penicillin but I am allergic to sulfa.', ['Allergy: I am not allergic to penicillin but I am allergic to sulfa']],
+    ['I am not allergic to penicillin.', ['Customer says: I am not allergic to penicillin']],
+    ['I have no allergies.', ['Customer says: I have no allergies']],
+  ])('never lists an allergy as a medicine: %s', (text, expected) => expect(pairs(text, 'pharmacy')).toEqual(expected));
+
+  it.each([
+    'I do not take warfarin', 'I cannot take ibuprofen', 'I stopped taking lisinopril', "I can't live without insulin", 'Penicillin gives me a rash',
+    'Not 20 mg, 10 mg', 'Change from 10 mg to 20 mg', "I don't need an interpreter",
+  ])('quotes instead of taking apart: %s', (text) => expect(pairs(`${text}.`, 'pharmacy')).toEqual([`Customer says: ${text}`]));
+
+  it('does not reverse a contact choice, a refusal or a lost report', () => {
+    expect(pairs('Do not text me, email me.', 'pharmacy')).toEqual(['Customer says: Do not text me, email me', 'Contact by: Email']);
     expect(pairs('I cannot understand without an interpreter.')).toEqual(['Asked for: ASL interpreter']);
     expect(card('I am not lost.', 'transit').intent.id).toBe('general');
+    expect(card('I do not have a reaction.', 'pharmacy').intent.id).toBe('general');
     expect(card('My child is missing.', 'transit').intent.id).toBe('lost');
   });
   it('reads name, birth date, pain and platform', () => {
@@ -104,6 +117,10 @@ describe('details', () => {
 
 it('keeps "Dr. Rivera" in one sentence', () => {
   expect(splitSentences('I see Dr. Rivera. At 2 p.m. Thanks!')).toEqual(['I see Dr. Rivera.', 'At 2 p.m.', 'Thanks!']);
+});
+
+it('marks the medicine and the dose for the signer, not a whole quoted sentence', () => {
+  expect(criticalWords('I cannot take ibuprofen 200 mg.', 'pharmacy')).toEqual(['ibuprofen', '200 mg']);
 });
 
 describe('checkReply', () => {

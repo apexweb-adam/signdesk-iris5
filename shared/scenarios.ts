@@ -126,7 +126,7 @@ export const QUICK_REPLIES: Record<Place, QuickReply[]> = {
     ...COMMON,
   ],
   transit: [
-    { id: 'next-train', text: 'The next train leaves from this platform:' },
+    { id: 'next-train', text: 'You can take the next train. I will write down the platform.' },
     { id: 'ticket-ok', text: 'Your ticket is still good. You do not pay again.' },
     { id: 'show-you', text: 'Follow me. I will show you.' },
     { id: 'help-coming', text: 'Help is coming now.' },

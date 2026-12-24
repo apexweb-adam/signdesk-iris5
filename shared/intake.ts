@@ -1,9 +1,12 @@
 /**
  * Turns the signer's approved English into a card staff can act on.
  *
- * Rules only, no model: the same words always give the same card, every line
- * points at the sentence it came from, and nothing is inferred beyond the words.
- * When a rule is unsure about danger it flags it.
+ * Rules only, no model: the same words always give the same card, and every line
+ * points at the sentence it came from. Two choices keep a rule from changing what
+ * the customer said:
+ *   - A danger word raises an alert unless the sentence plainly denies it.
+ *   - A sentence with a "not", a "stopped" or an allergy is quoted whole, never
+ *     taken apart.
  */
 import type { Place } from './scenarios.ts';
 
@@ -32,22 +35,22 @@ export interface Intake {
 }
 
 const EMERGENCY: [RegExp, string][] = [
-  [/\bchest\b(?:\s+\w+){0,3}\s+(?:pain|pressure|tight(?:ness)?|hurts?)\b|\bchest (?:pain|pressure|tightness)\b|\b(?:pain|pressure|tightness) in my chest\b/i, 'chest pain or tightness'],
-  [/\b(?:can ?not|can't|cant) breathe\b|\b(?:trouble|difficulty|hard time) breathing\b|\bhard to breathe\b|\bshort(?:ness)? of breath\b|\bchoking\b/i, 'trouble breathing'],
-  [/\b(?:throat|tongue|face)\b(?:\s+\w+){0,2}\s+(?:closing|swelling|swollen)\b/i, 'swelling of the face or throat'],
+  [/\bchest\b[^.,;!?]{0,40}?\b(?:pains?|pressure|tight(?:ness)?|hurts?|hurting|aches?|squeez\w*|burn\w*)\b|\b(?:pains?|pressure|tight(?:ness)?|hurts?)\b[^.,;!?]{0,20}?\bchest\b/i, 'chest pain or tightness'],
+  [/\b(?:can ?not|can't|cant|unable|not able|trouble|difficult\w*|hard|struggl\w*|problems?|short\w*|stopped)\b[^.,;!?]{0,25}?\bbreath\w*|\bbreath\w*\b[^.,;!?]{0,12}?\b(?:hard|difficult|trouble|problems?|short|stopped)\b|\bnot breathing\b|\bchoking\b/i, 'trouble breathing'],
+  [/\b(?:throat|tongue|face|lips?|mouth)\b(?:\s+\w+){0,2}\s+(?:closing|swelling|swollen)\b|\b(?:swelling|swollen)\b(?:\s+\w+){0,2}\s+(?:throat|tongue|face|lips?|mouth)\b|\banaphyla\w*/i, 'swelling of the face or throat'],
   [/\b(?:overdose|overdosed|took too many)\b/i, 'possible overdose'],
-  [/\b(?:stroke|seizure|heart attack|unconscious|passed out|fainted|not breathing)\b/i, 'medical emergency'],
+  [/\b(?:stroke|seizure|heart attack|unconscious|passed out|fainted)\b/i, 'medical emergency'],
   [/\bbleeding (?:a lot|badly|heavily)\b|\b(?:heavy|severe) bleeding\b/i, 'heavy bleeding'],
   [/\bpregnan\w*\b.*\bbleed\w*|\bbleed\w*\b.*\bpregnan\w*/i, 'bleeding in pregnancy'],
   [/\b(?:face|arm|leg|side)\b(?:\s+\w+){0,3}\s+(?:numb|droop\w*|paraly[sz]ed)\b|\bnumb(?:ness)? (?:in|on) (?:my|one|the)\b|\b(?:can ?not|can't|cant) (?:move|feel) (?:my|one)\b|\bslurred\b/i, 'possible stroke signs'],
-  [/\blost my (?:child|kids?|son|daughter|baby)\b|\b(?:child|kids?|son|daughter|baby|boy|girl|wife|husband|mother|father|mom|dad)\b (?:is|are|has gone|have gone|went) (?:missing|lost)\b|\b(?:can ?not|can't|cant) find my (?:child|kids?|son|daughter|baby|wife|husband|mother|father|mom|dad)\b/i, 'a person is missing'],
+  [/\blost my (?:child|kids?|son|daughter|baby)\b|\b(?:child|kids?|son|daughter|baby|boy|girl|wife|husband|mother|father|mom|dad)\b (?:is|are|has gone|have gone|went) (?:missing|lost)\b|\b(?:can ?not|can't|cant) find my (?:child|kids?|son|daughter|baby|wife|husband|mother|father|mom|dad)\b(?!'s)/i, 'a person is missing'],
   [/\b(?:kill|hurt) myself\b|\bsuicid\w*/i, 'risk of self-harm'],
   [/\b(?:call 911|ambulance|emergency)\b/i, 'asked for emergency help'],
   [/\b(?:attacked|being followed|has a (?:gun|knife))\b/i, 'personal danger'],
 ];
 
 const URGENT: [RegExp, string][] = [
-  [/\b(?:no|zero|one|two|three|[0-3]) (?:more )?(?:pills?|tablets?|doses?)(?: left)?\b|\b(?:ran|run|running) out\b|\blast (?:pill|dose)\b/i, 'medicine is about to run out'],
+  [/\b(?:no|zero|one|two|three|[0-3]) (?:\w+ )?(?:pills?|tablets?|doses?)(?: left)?\b|\b(?:ran|run|running) out\b|\blast (?:pill|dose)\b/i, 'medicine is about to run out'],
   [/\b(?:in|at|to) the (?:hospital|emergency room|ER)\b/i, 'someone is in the hospital'],
   [/\b(?:getting|got) worse\b|\bsevere\b|\bhigh fever\b/i, 'symptom is severe or getting worse'],
   [/\b(?:rash|hives|side effects?|(?:bad|allergic) reaction)\b/i, 'possible reaction'],
@@ -58,32 +61,32 @@ const URGENT: [RegExp, string][] = [
 const MEDICINES =
   'acetaminophen albuterol alprazolam amlodipine amoxicillin aspirin atorvastatin azithromycin benadryl bupropion cetirizine citalopram clonazepam clopidogrel duloxetine eliquis epinephrine epipen escitalopram fluoxetine furosemide gabapentin hydrochlorothiazide hydrocodone ibuprofen insulin levothyroxine lisinopril loratadine losartan meloxicam metformin metoprolol montelukast naproxen omeprazole oxycodone pantoprazole penicillin prednisone rosuvastatin semaglutide sertraline simvastatin tamsulosin tramadol trazodone tylenol warfarin xarelto zoloft'.split(' ');
 const MEDICINE = new RegExp(`\\b(?:${MEDICINES.join('|')})\\b`, 'gi');
-const DOSE = /\b\d+(?:\.\d+)?\s*(?:mg|milligrams?|mcg|micrograms?|ml|milliliters?|units?)\b/i;
+const DOSES = /\b\d+(?:\.\d+)?\s*(?:mg|milligrams?|mcg|micrograms?|ml|milliliters?|units?)\b/gi;
 const SYMPTOMS =
   /\b(?:fever|cough|rash|hives|dizz(?:y|iness)|nausea|vomiting|headache|migraine|sore throat|diarrhea|swelling|(?:stomach|back|ear|tooth|knee|neck|shoulder) ?(?:pain|ache))\b/gi;
 const NUMBER = '(?:\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)';
 
+const NEGATION = /\b(?:no|not|none|never|without|cannot|stop(?:ped|ping)?|quit|used to|instead|off|wrong|gives?|gave|makes?|made)\b|n't\b|\b(?:dont|cant|wont|didnt|doesnt)\b/i;
+
 /**
- * True when the match is denied: "I do not have chest pain". A new subject
- * between the denial and the match ends its reach, so "I do not feel well, my
- * chest hurts" still flags.
+ * True only for a plain denial: "I do not have chest pain", "No fever or cough".
+ * Anything else that holds a danger word ("I can't walk without chest pain",
+ * "No relief from chest pain") is treated as danger.
  */
-function isDenied(sentence: string, index: number): boolean {
-  const clause = sentence.slice(0, index).split(/[,;:]|\bbut\b/i).at(-1) ?? '';
-  const denial = /\b(?:no|not|never|without|don't|doesn't|didn't|isn't|haven't|hasn't|dont)\b(?!\s+(?:sure|know|only|just))/gi;
-  const last = [...clause.matchAll(denial)].at(-1);
-  if (!last) return false;
-  // "I can't walk without chest pain" says there is pain.
-  if (/without/i.test(last[0]) && /\b(?:can ?not|can't|cant|couldn't|not|never|no|hard|unable)\b/i.test(clause.slice(0, last.index))) return false;
-  const between = clause.slice(last.index + last[0].length);
-  return !/\b(?:I|my|it|he|she|we|they|there|because|and|if|know|sure|stop|sleep)\b/i.test(between) && between.split(/\s+/).length <= 8;
+const DENIAL_BEFORE =
+  /^(?:(?:and|also|so|well)\s+)?(?:(?:I|we|he|she|it|there|my \w+)(?:'m|'re|'s)?\s+)?(?:(?:do|does|did|have|has|had|am|is|are|was|were)(?:\s+not|n't)|dont|didnt|doesnt|(?:have|has|had|am|is|are)?\s*(?:no|never|not))\s+(?:(?:have|has|had|having|feel|feeling|been|any|an?|the)\s+)*(?:(?:\w+\s+){1,4}?or\s+(?:any\s+|an?\s+)?)*$/i;
+const DENIAL_AFTER = /^\s*(?:$|[.,;!?]|(?:or|now|today|yesterday|anymore|at all|but|right now)\b)/i;
+
+function isDenied(sentence: string, index: number, length: number): boolean {
+  const before = sentence.slice(0, index).split(/[,;:]|\bbut\b/i).at(-1) ?? '';
+  return DENIAL_BEFORE.test(before.trimStart()) && DENIAL_AFTER.test(sentence.slice(index + length));
 }
 
-/** "I stopped taking lisinopril", but not "I stopped lisinopril and started metformin". */
-function isStopped(sentence: string, index: number): boolean {
-  const between = /\b(?:stopped|quit|used to|(?:took|taken) (?:me )?off)\b((?:(?!\b(?:stopped|quit|started?|now|but|switched)\b).)*)$/i.exec(sentence.slice(0, index));
-  return between !== null && !/\b(?:I|because)\b/i.test(between[1] ?? '');
-}
+const quote = (sentence: string) => sentence.replace(/[.!]+$/, '');
+
+/** An allergy is shortened only when the sentence says nothing else. */
+const ONLY_ALLERGY = /^(?:(?:and|also)\s+)?I(?:'m| am)(?: also| very| severely)* allergic to ((?:(?!\b(?:I|but|not|no|except|also|take|took|need)\b)[^;.!?])+)[.!]?$/i;
+const NO_ALLERGY = /^(?:I (?:have no|do not have|don't have|dont have)|no)(?: any)?(?: known)?(?: \w+)? allerg(?:y|ies)(?: to (?:(?!\b(?:I|but)\b)[^,;.!?])+)?[.!]?$|^I(?:'m| am) not allergic to (?:(?!\b(?:I|but)\b)[^,;.!?])+[.!]?$/i;
 
 export const splitSentences = (text: string): string[] =>
   text
@@ -100,7 +103,7 @@ const DOB: [string, RegExp] = ['What is your date of birth?', /\b(?:born|birthda
 const INTENTS: Record<Place, Intent[]> = {
   pharmacy: [
     { id: 'reaction', label: 'Reaction or side effect', match: /\b(?:reaction|side effects?|rash|hives)\b/i, ask: [['When did it start?', /\b(?:since|for|ago|yesterday|today)\b/i], NAME, DOB], checklist: ['Get the pharmacist now', 'Ask which medicine and when it was taken'] },
-    { id: 'refill', label: 'Prescription refill', match: /\b(?:refill|running out|ran out|pills? left|more (?:pills|medicine|medication))\b/i, ask: [NAME, DOB, ['How many milligrams is it?', DOSE]], checklist: ['Find the prescription and refills left', 'Show the pickup time in writing'] },
+    { id: 'refill', label: 'Prescription refill', match: /\b(?:refill|running out|ran out|pills? left|more (?:pills|medicine|medication)|(?:no|zero) (?:more )?pills)\b/i, ask: [NAME, DOB, ['How many milligrams is it?', DOSES]], checklist: ['Find the prescription and refills left', 'Show the pickup time in writing'] },
     { id: 'pickup', label: 'Prescription pickup', match: /\b(?:pick ?up|picking up|ready)\b/i, ask: [NAME, DOB], checklist: ['Find the order', 'Show the price in writing'] },
     { id: 'cost', label: 'Cost or insurance', match: /\b(?:cost|price|insurance|copay|expensive|pay)\b/i, ask: [['Can you show me your insurance card?', /\binsurance card\b/i]], checklist: ['Show the price in writing', 'Check for a cheaper generic'] },
     { id: 'medicine-question', label: 'Question about a medicine', match: /\b(?:how (?:many|often|much)|take (?:it|this)|safe|(?:take|mix)\b.*\btogether|with food)\b/i, ask: [['Which medicine is it?', MEDICINE]], checklist: ['Get the pharmacist', 'Write the instructions down'] },
@@ -114,7 +117,7 @@ const INTENTS: Record<Place, Intent[]> = {
   transit: [
     { id: 'disruption', label: 'Canceled, delayed or missed trip', match: /\b(?:cancel\w*|delay\w*|missed|late|announcement)\b/i, ask: [['Can you show me your ticket?', /\bticket\b/i]], checklist: ['Find the next connection', 'Write down the platform and time', 'Warn them in person if it changes: announcements are audio only'] },
     { id: 'directions', label: 'Finding the way', match: /\b(?:where|which (?:platform|track|gate|bus|train)|how do I get)\b/i, ask: [['Where do you want to go?', /\bto [A-Z]/]], checklist: ['Walk them there or draw the way'] },
-    { id: 'lost', label: 'Lost item or person', match: /\b(?:(?<!\bnot )lost|missing|left my|forgot|stolen)\b/i, ask: [['What does it look like?', /\b(?:black|blue|red|green|white|brown|small|big)\b/i]], checklist: ['File a lost report', 'Take a text or email contact, not a phone number to call'] },
+    { id: 'lost', label: 'Lost item or person', match: /\b(?:lost|missing|left my|forgot|stolen)\b/i, ask: [['What does it look like?', /\b(?:black|blue|red|green|white|brown|small|big)\b/i]], checklist: ['File a lost report', 'Take a text or email contact, not a phone number to call'] },
     { id: 'ticket', label: 'Tickets and fares', match: /\b(?:ticket|fare|pass|refund)\b/i, ask: [['Where do you want to go?', /\bto [A-Z]/]], checklist: ['Show the price in writing'] },
   ],
 };
@@ -157,7 +160,7 @@ export function buildIntake(text: string, place: Place, answers: { question: str
       for (const [pattern, reason] of rules) {
         // Every occurrence counts: "no chest pain yesterday, chest pain now" must flag.
         for (const match of sentence.matchAll(new RegExp(pattern.source, 'gi'))) {
-          if (isDenied(sentence, match.index)) add('Customer says', `no ${match[0]}`, from);
+          if (isDenied(sentence, match.index, match[0].length)) add('Customer says', quote(sentence), from);
           else if (urgency.level === 'routine') urgency = { level, reason, from };
         }
       }
@@ -172,26 +175,24 @@ export function buildIntake(text: string, place: Place, answers: { question: str
       if (match) add(label, (match[1] ?? match[0]).trim(), from, critical);
     };
 
-    const allergy = /\ballerg(?:ic to|y to|ies to)\s+([^.,;!?]+)/i.exec(sentence);
-    if (allergy?.[1]) {
-      const denied = isDenied(sentence, allergy.index);
-      add(denied ? 'Customer says' : 'Allergy', denied ? `no allergy to ${allergy[1]}` : allergy[1], from);
-    } else if (/\b(?:no|any) (?:known )?allergies\b/i.test(sentence)) {
-      add('Customer says', 'no allergies', from);
+    const supply = new RegExp(`\\b((?:no|zero|${NUMBER}) (?:more )?(?:pills?|tablets?|doses?) left)\\b`, 'i');
+    if (/\ballerg/i.test(sentence)) {
+      const only = ONLY_ALLERGY.exec(sentence)?.[1];
+      if (NO_ALLERGY.test(sentence)) add('Customer says', quote(sentence), from);
+      else add('Allergy', only?.trim() ?? quote(sentence), from);
+    } else {
+      const medicines = [...sentence.matchAll(MEDICINE)].map(([word]) => word);
+      const doses = [...sentence.matchAll(DOSES)].map(([dose]) => dose);
+      const symptoms = [...sentence.matchAll(SYMPTOMS)].map(([word]) => word);
+      const unclear = NEGATION.test(sentence.replace(supply, '')) || doses.length > 1;
+      if (unclear && medicines.length + doses.length + symptoms.length > 0) add('Customer says', quote(sentence), from);
+      if (!unclear) {
+        for (const word of medicines) add('Medicine', word, from);
+        for (const word of symptoms) add('Symptom', word, from);
+        for (const dose of doses) add('Dose', dose, from);
+      }
     }
-    const allergyEnd = allergy ? allergy.index + allergy[0].length : -1;
-    for (const match of sentence.matchAll(MEDICINE)) {
-      if (allergy && match.index >= allergy.index && match.index < allergyEnd) continue;
-      // Quoted, not reworded: "did not get", "do not take" and "stopped" need different action.
-      if (isDenied(sentence, match.index) || isStopped(sentence, match.index)) add('Customer says', sentence.replace(/\.$/, ''), from);
-      else add('Medicine', match[0], from);
-    }
-    for (const match of sentence.matchAll(SYMPTOMS)) {
-      if (isDenied(sentence, match.index)) add('Customer says', `no ${match[0]}`, from);
-      else add('Symptom', match[0], from);
-    }
-    grab('Dose', DOSE);
-    grab('Supply left', new RegExp(`\\b((?:no|zero|${NUMBER}) (?:more )?(?:pills?|tablets?|doses?) left)\\b`, 'i'));
+    grab('Supply left', supply);
     grab('Name', /\b[Mm]y name is ([A-Z][\w'-]*(?: [A-Z][\w'-]*)*)/);
     grab('Date of birth', /\b(?:born(?: on)?|birthday is|date of birth is)\s+([a-z]+ \d{1,2}(?:,? \d{4})?|\d{1,4}[/-]\d{1,2}[/-]\d{1,4})/i);
     grab('Appointment with', /\b(Dr\.? [A-Z][\w'-]+)/);
@@ -200,24 +201,30 @@ export function buildIntake(text: string, place: Place, answers: { question: str
     grab('Pain level', /\b((?:10|\d)(?: out of |\/)10)\b/i);
     grab('Going to', /\b(?:train|bus|ticket|trip|go|going|get) to ([A-Z]\w+(?: [A-Z]\w+)*)/);
     grab('Platform or gate', /\b((?:platform|track|gate) (?:\d+\w?|[A-Z]))\b/);
-    if (/\b(?:do not|don't|dont) (?:need|want) (?:an? |the )?(?:ASL )?interpreter\b|\bno interpreter (?:needed|please)\b/i.test(sentence)) add('Customer says', 'no interpreter needed', from);
+    // Getting an interpreter nobody wanted costs little. Missing a request costs a lot.
+    if (/\b(?:do not|don't|dont) (?:need|want) (?:an? |the )?(?:ASL )?interpreter\b|\bno interpreter (?:needed|please)\b/i.test(sentence)) add('Customer says', quote(sentence), from);
     else if (/\binterpreter\b/i.test(sentence)) add('Asked for', 'ASL interpreter', from, false);
-    if (/\btext me\b/i.test(sentence)) add('Contact by', 'Text message', from, false);
-    if (/\bemail me\b/i.test(sentence)) add('Contact by', 'Email', from, false);
+    for (const clause of sentence.split(/[,;]/)) {
+      const contact = /\b(text|e-?mail) me\b/i.exec(clause);
+      if (!contact) continue;
+      if (NEGATION.test(clause)) add('Customer says', quote(sentence), from);
+      else add('Contact by', /text/i.test(contact[0]) ? 'Text message' : 'Email', from, false);
+    }
   });
 
   for (const { question, answer } of answers) {
     const label = ANSWER_LABEL[question];
-    if (label && !details.some((detail) => detail.label === label)) {
+    const readable = !(label === 'Date of birth' || label === 'Dose') || /\d/.test(answer);
+    if (label && readable && !details.some((detail) => detail.label === label)) {
       add(label, answer.replace(/\.$/, ''), Math.max(0, sentences.indexOf(splitSentences(answer)[0] ?? '')));
     }
   }
 
-  const intent = INTENTS[place].find((rule) => rule.match.test(text)) ?? GENERAL;
+  const intent = INTENTS[place].find((rule) => sentences.some((sentence) =>
+    [...sentence.matchAll(new RegExp(rule.match.source, 'gi'))].some((match) => !isDenied(sentence, match.index, match[0].length)))) ?? GENERAL;
   const checklist = [...intent.checklist];
   const has = (label: string) => details.find((detail) => detail.label === label);
-  const allergy = has('Allergy');
-  if (allergy) checklist.unshift(`Check the allergy: ${allergy.value}`);
+  for (const detail of details) if (detail.label === 'Allergy') checklist.unshift(`Check the allergy: ${detail.value}`);
   if (has('Asked for')) checklist.unshift('Get a qualified ASL interpreter, in person or by video');
   const contact = has('Contact by');
   if (contact) checklist.push(`Send updates by ${contact.value.toLowerCase()}, not by phone call`);
@@ -234,6 +241,13 @@ export function buildIntake(text: string, place: Place, answers: { question: str
       .map(([question]) => question),
     checklist,
   };
+}
+
+/** Words the signer should check twice: medicines, doses, names, dates, numbers. */
+export function criticalWords(text: string, place: Place): string[] {
+  const { details, sentences } = buildIntake(text, place);
+  const facts = details.filter((detail) => detail.critical && detail.value !== quote(sentences[detail.from] ?? '')).map((detail) => detail.value);
+  return [...facts, ...[MEDICINE, DOSES, SYMPTOMS].flatMap((pattern) => [...text.matchAll(pattern)].map(([word]) => word))];
 }
 
 /** Problems that make a reply harder to read for someone whose first language is ASL. */

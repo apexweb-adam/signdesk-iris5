@@ -210,7 +210,8 @@ mark { background: transparent; color: var(--yellow); text-decoration: underline
 .todo label:has(:checked) { text-decoration: line-through; color: var(--on-paper-2); }
 .quick { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .quick button { font-weight: 600; text-align: left; }
-.composer > label { font-weight: 650; }
+.composer fieldset { display: contents; }
+.composer fieldset > label { font-weight: 650; }
 .notes li { border-left: 5px solid var(--red); padding: 0.2rem 0.7rem; color: var(--red); font-weight: 650; }
 .visit { border-top: 2px solid var(--paper-line); padding-top: 1rem; }
 summary { min-height: 44px; display: flex; flex-wrap: wrap; gap: 0.25rem 0.8rem; align-items: center; cursor: pointer; }

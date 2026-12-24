@@ -21,7 +21,7 @@ it('shows staff nothing until the signer approves', () => {
 it('keeps the original when the signer fixes a line, and builds the card from the fixed words', () => {
   const state = play(...translated, { type: 'approve', id: 'a', at: 1, text: 'I do not have a fever.' });
   expect(state.entries[0]).toMatchObject({ before: 'I have a fever.', text: 'I do not have a fever.' });
-  expect(intakeOf(state.entries, 'clinic')?.details[0]).toMatchObject({ label: 'Customer says', value: 'no fever' });
+  expect(intakeOf(state.entries, 'clinic')?.details[0]).toMatchObject({ label: 'Customer says', value: 'I do not have a fever' });
   expect(summaryText(state.entries, 'clinic')).toContain("Before the customer's fix: I have a fever.");
 });
 
@@ -54,6 +54,23 @@ it('adds a later answer to the same card and stops asking for it', () => {
   expect(intake.intent.id).toBe('refill');
   expect(intake.details).toContainEqual({ label: 'Date of birth', value: 'May 4, 1988', from: 1, critical: true });
   expect(intake.ask).toEqual(['What is your full name?']);
+});
+
+it('does not let a staff reply wipe words the customer is still checking', () => {
+  const checking = play(...translated);
+  expect(reduce(checking, { type: 'reply', id: 'b', at: 2, text: 'Hello', clip: null, making: false })).toBe(checking);
+});
+
+it('does not file an emergency card as the answer to a question', () => {
+  const state = play(
+    { type: 'say', id: '1', at: 1, text: 'I need a refill.', origin: 'typed' },
+    { type: 'reply', id: '2', at: 2, text: 'What is your date of birth?', clip: null, making: false },
+    { type: 'say', id: '3', at: 3, text: 'EMERGENCY. I am Deaf. Please call 911 for me now.', origin: 'card' },
+  );
+  const intake = intakeOf(state.entries, 'pharmacy')!;
+  expect(intake.details).toEqual([]);
+  expect(intake.urgency.level).toBe('emergency');
+  expect(intake.ask).toContain('What is your date of birth?');
 });
 
 it('erases everything at the end of a visit but keeps the place', () => {

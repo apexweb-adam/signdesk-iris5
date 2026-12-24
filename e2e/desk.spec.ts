@@ -111,16 +111,30 @@ test('live: camera clip, upload, ASL reply and inspector', async ({ page }, info
   await expect(inspector.getByText(/base64 video/).first()).toBeVisible();
   await check(page);
   await page.screenshot({ path: info.outputPath('inspector.png') });
+  await page.keyboard.press('Escape');
+  await expect(inspector).toBeHidden();
+  await expect(page.getByRole('button', { name: 'API inspector' })).toBeFocused();
+
+  // Staff wait while the customer checks the words, and an erased visit stays erased.
+  await expect(staff(page).getByLabel('Or type a short reply')).toBeDisabled();
+  await page.getByRole('button', { name: 'Yes, show staff' }).click();
+  await staff(page).getByLabel('Or type a short reply').fill('Please wait.');
+  await staff(page).getByRole('button', { name: 'Show the customer' }).click();
+  await staff(page).getByRole('button', { name: 'End visit and erase' }).click();
+  await page.waitForTimeout(2500);
+  await page.getByRole('button', { name: 'API inspector' }).click();
+  await expect(page.getByText('No calls yet.')).toBeVisible();
 });
 
 test('customer screen follows the desk in a second window', async ({ page, context }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'I want an interpreter' }).click();
   await staff(page).getByRole('button', { name: /getting an ASL interpreter/ }).click();
+  const link = await page.getByRole('link', { name: 'Open customer screen' }).getAttribute('href');
   const second = await context.newPage();
-  await second.goto('/?screen=customer');
+  await second.goto(`/${link}`);
   await expect(second.getByText('I am getting an ASL interpreter for you.')).toBeVisible();
   await check(second);
-  await page.getByRole('button', { name: 'End visit and erase' }).click();
+  await page.goto('about:blank'); // Closing the desk clears the second screen.
   await expect(second.getByText('Welcome. You can sign here.')).toBeVisible();
 });

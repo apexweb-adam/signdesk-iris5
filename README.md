@@ -50,7 +50,7 @@ npm start              # http://127.0.0.1:8787
 
 **Turns are visual.** The side whose turn it is gets a thick pulsing edge and a label. No sound is used anywhere, and the microphone is never opened.
 
-**Staff get a card, not a paragraph.** Fixed rules turn the approved words into a request, an alert when there are danger words, the details and next steps. No second AI is involved. The card grows with the conversation, so a birth date sent as a reply lands next to the refill. "I do not have chest pain" shows as a denial. "I do not feel well, my chest hurts" is flagged as an emergency.
+**Staff get a card, not a paragraph.** Fixed rules turn the approved words into a request, an alert when there are danger words, the details and next steps. No second AI is involved. The card grows with the conversation, so a birth date sent as a reply lands next to the refill. "I do not have chest pain" is shown word for word as a denial. "I can't walk without chest pain" is flagged as an emergency. A sentence with a "not", a "stopped" or an allergy in it is quoted whole, so a rule cannot turn its meaning around.
 
 **Replies are checked for hearing assumptions.** Type "We will call your name" and SignDesk points out that it relies on hearing. It also flags long sentences and jargon, because English may be the customer's second language.
 
@@ -69,7 +69,7 @@ One typed client runs against all three, so the demo uses the code a live key us
 - [`shared/signspeak.ts`](shared/signspeak.ts): the client. Job polling with backoff, `Idempotency-Key` on every create, `Retry-After`, deadlines, upstream cancel, and one sanitizer for everything the inspector shows.
 - [`shared/simulator.ts`](shared/simulator.ts): answers only for the bundled samples.
 - [`shared/intake.ts`](shared/intake.ts): the rules behind the card.
-- [`server/app.ts`](server/app.ts): the proxy. Forwards eight routes and two model families, limits creates per address, passes `request-id` back, and logs nothing.
+- [`server/app.ts`](server/app.ts): the proxy. Forwards eight routes and two model families, limits calls per address, takes no outside video links on a shared key, passes `request-id` back, and logs nothing. It has no login, so put your own access control in front before you host it with a server key.
 - [`src/`](src): the interface. React, with no other runtime library.
 
 `npm run record-samples` uses a key to replace the placeholder sample clips with avatar signing and the words IRIS 5 returned for it.

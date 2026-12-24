@@ -18,6 +18,8 @@ export interface AppOptions {
   timeoutMs?: number;
   /** Creates (translations, generations) per client address per minute. */
   createsPerMinute?: number;
+  /** Polls, cancels and model lists per client address per minute. */
+  readsPerMinute?: number;
   now?: () => number;
 }
 
@@ -70,31 +72,53 @@ async function readBody(req: IncomingMessage): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
-/** Keeps a shared server key from being used for anything but this app's two models. */
-function checkCreate(path: string, body: Buffer): void {
-  let json: { model?: unknown };
+const MAX_TEXT = 1000;
+type Create = { model?: unknown; input?: { url?: unknown; text?: unknown } } | null;
+
+/**
+ * Keeps a shared server key from being used for anything but this app: its two
+ * model families, short replies, and no video links except the avatar clips
+ * Sign-Speak itself just returned through this server.
+ */
+function checkCreate(path: string, body: Buffer, shared: boolean, madeHere: Set<string>): void {
+  let json: Create;
   try {
-    json = JSON.parse(body.toString('utf8')) as { model?: unknown };
+    json = JSON.parse(body.toString('utf8')) as Create;
   } catch {
     throw new HttpError(400, 'invalid_parameter', 'The body is not valid JSON.');
   }
   const allowed = path === '/feedback' || (path === '/sign/translations' ? isIrisModel(json?.model) : json?.model === AVATAR_MODEL);
   if (!allowed) throw new HttpError(400, 'invalid_model', 'SignDesk only sends iris.5.* and avatar jobs.');
+  if (!shared || path === '/feedback') return;
+  const { url, text } = json?.input ?? {};
+  if (url !== undefined && !madeHere.has(String(url))) throw new HttpError(400, 'invalid_parameter', 'Upload the clip instead of linking to it.');
+  if (text !== undefined && String(text).length > MAX_TEXT) throw new HttpError(400, 'invalid_parameter', 'This reply is too long to sign.');
 }
 
 export function createApp(options: AppOptions = {}) {
   const {
     apiKey, staticDir, upstream = SIGN_SPEAK_BASE, fetch: send = globalThis.fetch,
-    timeoutMs = 60_000, createsPerMinute = 20, now = Date.now,
+    timeoutMs = 60_000, createsPerMinute = 20, readsPerMinute = 300, now = Date.now,
   } = options;
   const windows = new Map<string, { until: number; count: number }>();
 
-  const limit = (address: string) => {
+  const madeHere = new Set<string>();
+  const remember = (payload: Buffer) => {
+    try {
+      const url = (JSON.parse(payload.toString('utf8')) as { output?: { url?: unknown } | null })?.output?.url;
+      if (typeof url !== 'string') return;
+      madeHere.add(url);
+      if (madeHere.size > 500) madeHere.delete(madeHere.values().next().value!);
+    } catch { /* Not JSON: nothing to remember. */ }
+  };
+
+  const limit = (kind: 'create' | 'read', client: string) => {
+    const address = `${kind} ${client}`;
     const at = now();
     if (windows.size > 5000) for (const [key, entry] of windows) if (entry.until <= at) windows.delete(key);
     const entry = windows.get(address);
     if (!entry || entry.until <= at) windows.set(address, { until: at + 60_000, count: 1 });
-    else if (++entry.count > createsPerMinute) throw new HttpError(429, 'rate_limited', 'Too many clips in a minute. Wait and try again.');
+    else if (++entry.count > (kind === 'create' ? createsPerMinute : readsPerMinute)) throw new HttpError(429, 'rate_limited', 'Too many calls in a minute. Wait and try again.');
   };
 
   async function proxy(req: IncomingMessage, res: ServerResponse, path: string): Promise<void> {
@@ -109,10 +133,11 @@ export function createApp(options: AppOptions = {}) {
     }
     const key = own ? String(own) : apiKey;
     if (!key) throw new HttpError(401, 'missing_api_key', 'No Sign-Speak key is set.');
-    if (route.creates) limit(req.socket.remoteAddress ?? 'unknown');
+    limit(route.creates ? 'create' : 'read', req.socket.remoteAddress ?? 'unknown');
 
-    const body = req.method === 'POST' ? await readBody(req) : undefined;
-    if (route.creates && body) checkCreate(path, body);
+    // Only creates carry a body. Anything sent with a cancel is left unread.
+    const body = route.creates ? await readBody(req) : undefined;
+    if (body) checkCreate(path, body, !own, madeHere);
 
     const idempotencyKey = req.headers['idempotency-key'];
     let answer: Response;
@@ -134,6 +159,7 @@ export function createApp(options: AppOptions = {}) {
       const timedOut = error instanceof DOMException && error.name === 'TimeoutError';
       throw new HttpError(timedOut ? 504 : 502, timedOut ? 'timeout' : 'upstream_unreachable', 'Sign-Speak did not answer.');
     }
+    if (path.startsWith('/sign/generations')) remember(payload);
     for (const [name, value] of answer.headers) if (PASS_BACK.test(name)) res.setHeader(name, value);
     res.setHeader('cache-control', 'no-store');
     res.writeHead(answer.status).end(payload);

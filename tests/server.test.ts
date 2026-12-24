@@ -105,6 +105,31 @@ describe('proxy', () => {
     expect((await create()).status).toBe(202);
   });
 
+  it('forwards no body with a cancel, and limits polls and cancels too', async () => {
+    await start({ apiKey: TEST_KEY, readsPerMinute: 2 });
+    const job = (await (await create()).json()) as { id: string };
+    const cancel = () => fetch(`${base}/api/v1/sign/translations/${job.id}/cancel`, { method: 'POST', body: 'x'.repeat(50_000) });
+    await cancel();
+    expect(api.calls.at(-1)!.body ?? null).toBeNull();
+    await cancel();
+    expect(await codeOf(await cancel())).toBe('rate_limited');
+  });
+
+  it('does not let strangers bill long videos or texts to the server key', async () => {
+    const linked = { model: 'iris.5.gaze', input: { url: 'https://attacker.example/4hours.mp4' } };
+    expect(await codeOf(await create(linked))).toBe('invalid_parameter');
+    const long = await fetch(`${base}/api/v1/sign/generations`, { method: 'POST', body: JSON.stringify({ model: 'slg.3.md', input: { text: 'A'.repeat(1001) } }) });
+    expect(long.status).toBe(400);
+    expect(api.calls).toHaveLength(0);
+    expect((await create(linked, { 'x-signspeak-key': TEST_KEY })).status).toBe(202);
+  });
+
+  it('accepts the link of an avatar clip it just made', async () => {
+    const client = new SignSpeakClient({ baseUrl: `${base}/api/v1`, fetch, sleep: async () => {} });
+    const made = await client.generate({ text: 'I need a refill.' });
+    expect((await client.translate({ model: 'iris.5.glance', input: { url: made.output!.url } })).status).toBe('completed');
+  });
+
   it('answers 502 when Sign-Speak is down and 504 when it hangs', async () => {
     await start({ apiKey: TEST_KEY, fetch: async () => { throw new TypeError('down'); } });
     expect((await create()).status).toBe(502);

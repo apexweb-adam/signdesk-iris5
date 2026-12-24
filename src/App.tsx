@@ -3,7 +3,7 @@ import { DEFAULT_MODEL, SignSpeakError, type IrisModel } from '../shared/signspe
 import { PLACES, type Place } from '../shared/scenarios.ts';
 import { SCENARIO_URL_PREFIX } from '../shared/simulator.ts';
 import recorded from './recorded.json';
-import { emptySession, linesOf, reduce, turnOf, type Clip } from './session.ts';
+import { emptySession, isBusy, linesOf, reduce, turnOf, type Clip } from './session.ts';
 import { useSignSpeak } from './useSignSpeak.ts';
 import { useIdleReset } from './useIdleReset.ts';
 import { publish } from './components/SecondScreen.tsx';
@@ -32,6 +32,10 @@ export function App() {
   const [signReplies, setSignReplies] = useState(true);
   const api = useSignSpeak();
   const running = useRef<AbortController | null>(null);
+  const visit = useRef(new AbortController());
+  const [visitNumber, setVisitNumber] = useState(0);
+  const [typed, setTyped] = useState(false);
+  const inspectorButton = useRef<HTMLButtonElement>(null);
   const { client, live } = api;
 
   const run = useCallback(async (clip: Clip) => {
@@ -92,23 +96,34 @@ export function App() {
   };
 
   const reply = async (text: string, replyId?: string) => {
+    if (isBusy(session.stage)) return;
+    const { signal } = visit.current;
     const id = crypto.randomUUID();
     const saved = replyId ? recordedReplies[replyId]?.file : undefined;
     const making = !saved && live && signReplies;
     dispatch({ type: 'reply', id, at: Date.now(), text, clip: saved ?? null, making });
     if (!making) return;
-    const made = await client.generate({ text }).catch(() => null);
-    dispatch({ type: 'clip', id, clip: made?.output?.url ?? null });
+    const made = await client.generate({ text }, { signal }).catch(() => null);
+    if (!signal.aborted) dispatch({ type: 'clip', id, clip: made?.output?.url ?? null });
+  };
+
+  const say = (text: string, origin: 'typed' | 'card') => {
+    running.current?.abort();
+    dispatch({ type: 'say', id: crypto.randomUUID(), at: Date.now(), text, origin });
   };
 
   const clear = useCallback(() => {
-    running.current?.abort();
-    dispatch({ type: 'clear' });
     api.clearExchanges();
+    running.current?.abort();
+    visit.current.abort();
+    visit.current = new AbortController();
+    dispatch({ type: 'clear' });
+    setTyped(false);
+    setVisitNumber((number) => number + 1);
   }, [api.clearExchanges]);
 
   useEffect(() => publish(session.entries), [session.entries]);
-  const idle = useIdleReset(session.entries.length > 0 && session.stage.name !== 'working', clear);
+  const idle = useIdleReset(session.stage.name !== 'working' && (session.entries.length > 0 || session.stage.name !== 'pick' || typed), clear);
   const turn = turnOf(session);
   useEffect(() => {
     // Whoever's turn it is starts at the top of their own side.
@@ -117,6 +132,11 @@ export function App() {
     if (side) side.scrollTop = 0;
     if (matchMedia('(max-width: 860px)').matches) side?.scrollIntoView({ block: 'start' });
   }, [turn, session.entries.length]);
+
+  const closeInspector = () => {
+    setInspectorOpen(false);
+    inspectorButton.current?.focus();
+  };
 
   // A recording lives only as long as it is on screen.
   const ownUrl = session.stage.name !== 'pick' && session.stage.clip.kind === 'own' ? session.stage.clip.url : null;
@@ -140,24 +160,24 @@ export function App() {
             <button type="button" className={`mode ${live ? 'mode-live' : ''}`} onClick={() => setKeyOpen(true)}>
               {live ? 'Live IRIS 5' : 'Demo: add a key'}
             </button>
-            <button type="button" aria-expanded={inspectorOpen} aria-controls="inspector" onClick={() => setInspectorOpen(!inspectorOpen)}>
+            <button ref={inspectorButton} type="button" aria-expanded={inspectorOpen} aria-controls="inspector" onClick={() => setInspectorOpen(!inspectorOpen)}>
               API inspector
             </button>
           </div>
         </header>
 
-        <main className="counter">
+        <main className="counter" key={visitNumber} onInput={() => setTyped(true)}>
           <SignerPanel
             session={session} live={live} active={turn === 'signer'} model={model} onModel={setModel}
             onRun={run} onBack={back} onApprove={approve} onNeedKey={() => setKeyOpen(true)}
-            onSay={(text, origin) => dispatch({ type: 'say', id: crypto.randomUUID(), at: Date.now(), text, origin })}
+            onSay={say}
           />
           <StaffPanel
             session={session} live={live} active={turn === 'staff'}
             signReplies={signReplies} onSignReplies={setSignReplies} onReply={reply} onClear={clear}
           />
         </main>
-        <Inspector open={inspectorOpen} onClose={() => setInspectorOpen(false)} exchanges={api.exchanges} live={live} direct={api.direct} />
+        <Inspector open={inspectorOpen} onClose={closeInspector} exchanges={api.exchanges} live={live} direct={api.direct} />
         {keyOpen && <KeyDialog api={api} onClose={() => setKeyOpen(false)} />}
         {idle.secondsLeft !== null && (
           <div className="idle" role="alertdialog" aria-labelledby="idle-title">

@@ -5,11 +5,14 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { App } from '../src/App.tsx';
 import { LIVE_TEXT, TEST_KEY } from './contract-server.ts';
 
+const sent: string[] = [];
+
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
   HTMLDialogElement.prototype.close ??= function () { this.open = false; };
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
-  vi.stubGlobal('BroadcastChannel', class { postMessage() {} close() {} });
+  sent.length = 0;
+  vi.stubGlobal('BroadcastChannel', class { postMessage(message: unknown) { sent.push(JSON.stringify(message)); } close() {} });
 });
 afterEach(() => {
   cleanup();
@@ -32,6 +35,7 @@ it('demo: sample, check, approve, reply, answer', async () => {
   const line = screen.getByRole('textbox', { name: 'Line 3' });
   await user.clear(line);
   await user.type(line, 'I have one pill left.{Enter}');
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: /fix line 3/i }));
   await user.click(screen.getByRole('button', { name: 'Yes, show staff' }));
 
   expect(staff().getByRole('heading', { name: 'Prescription refill' })).toBeTruthy();
@@ -44,6 +48,9 @@ it('demo: sample, check, approve, reply, answer', async () => {
   const customer = within(screen.getByRole('region', { name: 'Customer' }));
   expect(customer.getAllByText('Your refill will be ready in 20 minutes.').length).toBeGreaterThan(0);
   await user.click(customer.getByRole('button', { name: 'Yes' }));
+  // The second screen gets the reply and nothing the customer said.
+  expect(sent.join()).toContain('ready in 20 minutes');
+  expect(sent.join()).not.toMatch(/lisinopril|penicillin|entries/);
   expect(staff().getByRole('heading', { name: 'Prescription refill' })).toBeTruthy();
 }, 20_000);
 

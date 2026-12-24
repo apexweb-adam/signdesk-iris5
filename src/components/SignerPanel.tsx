@@ -84,12 +84,14 @@ export function SignerPanel(props: Props) {
           {stage.code === 'demo_cannot_translate' ? (
             <div className="notice" role="alert">
               <h3>This clip needs live IRIS 5</h3>
-              <p>Demo mode does not invent translations. Add a Sign-Speak key to read this signing, or try a sample.</p>
+              <p>{props.live ? 'Live IRIS 5 is on now. Your clip is still here.' : 'Demo mode does not invent translations. Add a Sign-Speak key to read this signing, or try a sample.'}</p>
               {stage.clip.kind === 'real' && stage.clip.clip.published && (
                 <p>The signer published this English for it: <q>{stage.clip.clip.published}</q></p>
               )}
               <div className="row">
-                <button type="button" className="primary" onClick={onNeedKey}>Add a key</button>
+                {props.live
+                  ? <button type="button" className="primary" onClick={() => onRun(stage.clip)}>Read it with IRIS 5</button>
+                  : <button type="button" className="primary" onClick={onNeedKey}>Add a key</button>}
                 <button type="button" onClick={onBack}>Back to samples</button>
               </div>
             </div>
@@ -225,7 +227,7 @@ function Reply({ entry, live, onAnswer, onSign }: {
       {!live && !entry.clip && <p className="note">With a Sign-Speak key, this reply is also signed in ASL.</p>}
       <dialog ref={dialog} className="full" aria-label="Reply, full screen">
         <div className={flipped ? 'flipped' : ''}>
-          {entry.clip && <video src={entry.clip} autoPlay loop muted playsInline aria-label="The reply in ASL" />}
+          {entry.clip && <video src={entry.clip} autoPlay loop muted playsInline controls aria-label="The reply in ASL" />}
           <p className="giant">{entry.text}</p>
         </div>
         <div className="row">

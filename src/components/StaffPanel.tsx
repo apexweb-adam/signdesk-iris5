@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { checkReply, URGENCY_LABEL, type Intake } from '../../shared/intake.ts';
 import { PLACES, QUICK_REPLIES } from '../../shared/scenarios.ts';
-import { intakeOf, ORIGIN_LABEL, summaryText, type Session, type SignerEntry } from '../session.ts';
-
+import { intakeOf, isBusy, ORIGIN_LABEL, summaryText, type Session, type SignerEntry } from '../session.ts';
+import { customerScreenUrl } from './SecondScreen.tsx';
 
 interface Props {
   session: Session;
@@ -51,8 +51,10 @@ export function StaffPanel({ session, live, active, signReplies, onSignReplies, 
       )}
 
       {intake && <IntakeCard intake={intake} />}
+      {lastSigned && isBusy(stage) && <p className="lead" role="status">The customer is signing. You can reply when they are done.</p>}
       {lastSigned && (
         <Composer
+          busy={isBusy(stage)}
           key={place} place={place} ask={intake?.ask ?? []} live={live}
           signReplies={signReplies} onSignReplies={onSignReplies} onReply={onReply}
         />
@@ -73,7 +75,7 @@ export function StaffPanel({ session, live, active, signReplies, onSignReplies, 
           <div className="row">
             <button type="button" onClick={() => window.print()}>Print summary</button>
             <button type="button" onClick={() => download(summaryText(entries, place))}>Save as text</button>
-            <a className="button" href="?screen=customer" target="_blank" rel="noreferrer">Open customer screen</a>
+            <a className="button" href={customerScreenUrl()} target="_blank" rel="noreferrer">Open customer screen</a>
             <button type="button" onClick={onClear}>End visit and erase</button>
           </div>
           <p className="note">The conversation stays in this tab. It is erased when you end the visit, close the tab or leave it idle.</p>
@@ -116,8 +118,8 @@ function IntakeCard({ intake }: { intake: Intake }) {
   );
 }
 
-function Composer({ place, ask, live, signReplies, onSignReplies, onReply }: {
-  place: Session['place']; ask: string[]; live: boolean;
+function Composer({ busy, place, ask, live, signReplies, onSignReplies, onReply }: {
+  busy: boolean; place: Session['place']; ask: string[]; live: boolean;
 } & Pick<Props, 'signReplies' | 'onSignReplies' | 'onReply'>) {
   const [text, setText] = useState('');
   const quick = QUICK_REPLIES[place];
@@ -131,6 +133,7 @@ function Composer({ place, ask, live, signReplies, onSignReplies, onReply }: {
       setText('');
     }}>
       <h3>Reply</h3>
+      <fieldset disabled={busy}>
       <div className="quick">
         {questions.map((question) => <button key={question} type="button" onClick={() => onReply(question)}>{question}</button>)}
         {quick.map((reply) => <button key={reply.id} type="button" onClick={() => onReply(reply.text, reply.id)}>{reply.text}</button>)}
@@ -147,6 +150,7 @@ function Composer({ place, ask, live, signReplies, onSignReplies, onReply }: {
           </label>
         )}
       </div>
+      </fieldset>
     </form>
   );
 }

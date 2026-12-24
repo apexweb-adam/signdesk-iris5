@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SIGN_SPEAK_BASE, SignSpeakClient, type Exchange } from '../shared/signspeak.ts';
 import { createSimulator } from '../shared/simulator.ts';
 import recorded from './recorded.json';
@@ -16,6 +16,9 @@ export function useSignSpeak() {
   const [backend, setBackend] = useState<Backend>('checking');
   const [key, setKey] = useState('');
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
+  // Calls that finish after a visit was erased belong to nobody and are dropped.
+  const [visit, setVisit] = useState(0);
+  const currentVisit = useRef(0);
 
   useEffect(() => {
     let current = true;
@@ -32,7 +35,9 @@ export function useSignSpeak() {
   const direct = backend === 'none';
 
   const makeClient = useCallback((ownKey: string) => {
-    const onExchange = (exchange: Exchange) => setExchanges((list) => [exchange, ...list].slice(0, 60));
+    const onExchange = (exchange: Exchange) => {
+      if (currentVisit.current === visit) setExchanges((list) => [exchange, ...list].slice(0, 60));
+    };
     if (!ownKey && backend !== 'keyed') {
       return new SignSpeakClient({ baseUrl: SIGN_SPEAK_BASE, fetch: createSimulator({ recorded: recorded.scenarios }), simulated: true, onExchange });
     }
@@ -42,7 +47,7 @@ export function useSignSpeak() {
       headers: ownKey ? (direct ? { Authorization: `Bearer ${ownKey}` } : { 'x-signspeak-key': ownKey }) : {},
       onExchange,
     });
-  }, [backend, direct]);
+  }, [backend, direct, visit]);
 
   const client = useMemo(() => makeClient(key), [makeClient, key]);
 
@@ -56,6 +61,10 @@ export function useSignSpeak() {
     client, live, direct, backend, exchanges, ownKey: key !== '',
     connect,
     disconnect: useCallback(() => setKey(''), []),
-    clearExchanges: useCallback(() => setExchanges([]), []),
+    clearExchanges: useCallback(() => {
+      currentVisit.current += 1;
+      setVisit(currentVisit.current);
+      setExchanges([]);
+    }, []),
   };
 }

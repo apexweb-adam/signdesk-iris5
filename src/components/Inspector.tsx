@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toCurl, type Exchange } from '../../shared/signspeak.ts';
 
 const json = (value: unknown) => JSON.stringify(value, null, 2);
@@ -6,9 +6,14 @@ const json = (value: unknown) => JSON.stringify(value, null, 2);
 export function Inspector({ open, onClose, exchanges, live, direct }: {
   open: boolean; onClose: () => void; exchanges: Exchange[]; live: boolean; direct: boolean;
 }) {
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => { if (open) panel.current?.focus(); }, [open]);
   if (!open) return <div id="inspector" hidden />;
   return (
-    <aside id="inspector" className="inspector" aria-label="API inspector">
+    <aside
+      ref={panel} id="inspector" className="inspector" aria-label="API inspector" tabIndex={-1}
+      onKeyDown={(event) => event.key === 'Escape' && onClose()}
+    >
       <header>
         <h2>API inspector</h2>
         <button type="button" onClick={onClose}>Close</button>

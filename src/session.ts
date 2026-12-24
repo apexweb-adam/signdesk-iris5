@@ -90,6 +90,8 @@ export function reduce(state: Session, action: Action): Session {
         model: null, jobId: null,
       });
     case 'reply':
+      // A reply must never wipe the words a customer is still checking.
+      if (isBusy(stage)) return state;
       return withEntry(state, {
         from: 'staff', id: action.id, at: action.at, text: action.text, clip: action.clip,
         clipState: action.clip ? 'ready' : action.making ? 'making' : 'none',
@@ -111,6 +113,9 @@ function withEntry(state: Session, entry: Entry): Session {
   return { ...state, stage: { name: 'pick' }, entries: [...state.entries, entry] };
 }
 
+/** The customer is sending a clip or checking the words. Staff wait. */
+export const isBusy = (stage: Stage): boolean => stage.name === 'working' || stage.name === 'confirm';
+
 /** Whose move it is. Turn-taking in ASL is visual, so the screen shows it too. */
 export function turnOf({ stage, entries }: Session): 'signer' | 'staff' {
   if (stage.name !== 'pick') return 'signer';
@@ -127,7 +132,7 @@ export function intakeOf(entries: Entry[], place: Place): Intake | null {
   if (said.length === 0) return null;
   const answers = entries.flatMap((entry, index) => {
     const before = entries[index - 1];
-    return entry.from === 'signer' && !canned.has(entry.text) && before?.from === 'staff' ? [{ question: before.text, answer: entry.text }] : [];
+    return entry.from === 'signer' && entry.origin !== 'card' && before?.from === 'staff' ? [{ question: before.text, answer: entry.text }] : [];
   });
   return buildIntake(said.map((entry) => entry.text).join('\n'), place, answers);
 }
