@@ -22,7 +22,7 @@ A sign-first counter for pharmacies, clinics and transit desks. Sign what you ne
 
 Picking up a prescription takes a hearing person two minutes. For a Deaf signer it often means passing notes in a second language, lip-reading, or missing a name called out loud. Interpreters are booked for surgery, not for a refill, and a wrong dose or a lost "not" can do harm.
 
-SignDesk is for Deaf and hard of hearing people who sign, and for the staff across the counter. The customer signs. IRIS 5 writes the English. The customer checks it first, with medicines, numbers and denials underlined, and fixes any line. Only then does staff see it, as a clear card: the request, how urgent it is, allergies, and what to ask next.
+SignDesk is for Deaf and hard of hearing people who sign, and for the staff across the counter. The customer signs. IRIS 5 writes the English. The customer checks it first, with medicines, numbers and denials underlined, and fixes any line. Only then does staff see it, as a clear card: the request, any danger words, allergies, and what to ask next.
 
 Staff reply with a tap. The answer fills the customer's side in very large text and in ASL. If staff type "We will call your name", SignDesk warns that this relies on hearing.
 
