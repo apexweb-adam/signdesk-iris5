@@ -39,7 +39,7 @@ it('takes turns, keeps the card through a yes or no, and attaches the ASL clip',
     { type: 'say', id: 'c', at: 3, text: 'Yes', origin: 'card' },
   );
   expect(state.entries[1]).toMatchObject({ clipState: 'ready', clip: 'https://x/a.mp4' });
-  expect(intakeOf(state.entries, 'clinic')?.details.map((detail) => `${detail.label}: ${detail.value}`)).toEqual(['Symptom: fever', 'Reply to "Does it hurt?": Yes']);
+  expect(intakeOf(state.entries, 'clinic')?.details.map((detail) => `${detail.label}: ${detail.value}`)).toEqual(['Customer says: I have a fever', 'Reply to "Does it hurt?": Yes']);
   expect(turnOf(state)).toBe('staff');
   expect(reduce(state, { type: 'clip', id: 'b', clip: null }).entries[1]).toMatchObject({ clipState: 'failed' });
 });
@@ -63,7 +63,7 @@ it.each([
   ['How many milligrams is it?', '10 mg', ['Dose: 10 mg']],
   ['What is your full name?', 'Ana Lopez', ['Reply to "What is your full name?": Ana Lopez']],
   ['What is your full name?', 'Why do you need it?', ['Reply to "What is your full name?": Why do you need it?']],
-  ['What is your date of birth?', SCENARIOS[0]!.sentences.join(' '), ['Medicine: lisinopril', 'Dose: 10 milligrams', 'Supply left: two pills left', 'Allergy: penicillin', 'Contact by: Text message']],
+  ['What is your date of birth?', SCENARIOS[0]!.sentences.join(' '), ['Reply to "What is your date of birth?": Hi, I am Deaf', 'Medicine: lisinopril', 'Dose: 10 milligrams', 'Supply left: two pills left', 'Allergy: penicillin', 'Contact by: Text message']],
 ])('never files a reply as something it is not: %s %s', (question, answer, expected) => {
   const state = play(
     { type: 'say', id: '1', at: 1, text: 'Hello.', origin: 'typed' },
@@ -116,6 +116,48 @@ it('keeps each answer with its own question, whatever came before', () => {
   expect(read(say('Hi.'), ask('What is your date of birth?'), say('05/04/1988'), ask('What is your full name?'), say('Ana Lopez'))).toEqual(
     ['routine', 'Date of birth: 05/04/1988', 'Reply to "What is your full name?": Ana Lopez']);
   expect(read(say('Hi.'), ask('Why are you here?'), say('I am pregnant.'))).toEqual(['routine', 'Reply to "Why are you here?": I am pregnant']);
+});
+
+const visit = (...lines: string[]) => {
+  const intake = intakeOf(play(...lines.map((text, at): Action => (at % 2
+    ? { type: 'reply', id: String(at), at, text, clip: null, making: false }
+    : { type: 'say', id: String(at), at, text, origin: 'typed' }))).entries, 'clinic')!;
+  return { level: intake.urgency.level, lines: intake.details.map((detail) => `${detail.label}: ${detail.value}`) };
+};
+
+const TAKEN_BACK: [string, string][] = [
+  ['Do you still take it?', 'No, I stopped.'], ['Do you still take it?', 'Not anymore.'], ['Did you stop taking it?', 'Yes.'],
+  ['Are you sure?', 'No, I meant sulfa.'], ['Are you Maria?', 'Yes.'], ['Is your name Ana Lopez?', 'No, Maria Lopez.'], ['Is it at 2:30?', 'No, 3:30.'],
+  ['Only two?', 'No, twenty.'], ['Going to Albany?', 'No, Boston.'], ['Do you want an interpreter?', 'No, I brought mine.'],
+  ['What is your full name?', 'Wait, that is wrong.'], ['What is your date of birth?', 'Actually I stopped it.'],
+];
+it.each(TAKEN_BACK)('lists no earlier fact once the visit goes: %s %s', (question, answer) => {
+  for (const fact of ['I take metformin.', 'I am allergic to penicillin.', 'My name is Ana Lopez.', 'My appointment is at 2:30.', 'I have a fever.', 'I have two pills left.', 'I am going to Albany.', 'I want an ASL interpreter.', 'Please text me.', 'I was born on 5/4/1988.']) {
+    for (const said of [fact, `${fact} I am pregnant.`]) {
+      expect(visit(said, question, answer).lines.filter((line) => !/^(?:Customer says|Reply to)/.test(line)), said).toEqual([]);
+    }
+  }
+});
+
+it.each([
+  ['Do you have a fever?', 'No.'], ['Do you have insurance?', 'Yes'], ['Are you sure?', 'Yes.'], ['What is your full name?', 'Ana Lopez'], ['When did it start?', 'Two days ago.'],
+])('keeps earlier facts when the question names something else: %s %s', (question, answer) => {
+  expect(visit('I take metformin.', question, answer).lines[0]).toBe('Medicine: metformin');
+});
+
+it.each([
+  ['Are you sure?', 'No, actually it hurts.', 'emergency'], ['Did it come back?', 'Yes', 'emergency'], ['Do you have chest pain?', 'Yes, thank you.', 'emergency'],
+  ['Do you have chest pain?', 'No. Wait, yes.', 'emergency'], ['Do you have chest pain?', 'No. Only when I breathe.', 'emergency'],
+  ['Are you sure?', 'Yes.', 'check'], ['Do you have a fever?', 'Yes', 'check'], ['Do you have insurance?', 'No.', 'check'], ['Do you have chest pain?', 'No.', 'check'],
+])('reads "I do not have chest pain" again after: %s %s', (question, answer, level) => {
+  expect(visit('I do not have chest pain.', question, answer).level).toBe(level);
+});
+
+it('keeps a polite yes, and sees a question in the middle of a reply', () => {
+  expect(visit('I need a refill.', 'Do you want a generic?', 'Yes, thank you.').lines).toContain('Reply to "Do you want a generic?": Yes, thank you');
+  expect(visit('Hi.', 'Do you have chest pain?', 'Thank you.').lines).toEqual(['Reply to "Do you have chest pain?": Thank you']);
+  for (const question of ['Do you have chest pain? Please answer.', 'Do you have chest pain', 'Chest pain']) expect(visit('Hi.', question, 'Yes').level).toBe('emergency');
+  expect(visit('Hi.', 'Have a seat. We will wave to you.', 'Okay.').lines).toEqual(['Customer says: Okay']);
 });
 
 it('does not let a staff reply wipe words the customer is still checking', () => {

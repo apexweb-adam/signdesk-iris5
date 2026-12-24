@@ -6,7 +6,7 @@
  *   - A danger word always raises something. A plain denial lowers it to "Check",
  *     never to "No alert".
  *   - A sentence is taken apart only when all of it fits one of the patterns in
- *     UNDERSTOOD, and so does the sentence after it, which could take it back.
+ *     UNDERSTOOD, and nothing said or asked later could take it back.
  *   - Every other sentence is on the card in the customer's own words.
  */
 import type { Place } from './scenarios.ts';
@@ -43,7 +43,7 @@ const EMERGENCY: [RegExp, string][] = [
   [/\b(?:strokes?|seizures?|heart attacks?|unconscious|pass(?:ed|es|ing)? out|faint(?:ed|ing))\b/i, 'medical emergency'],
   [/\bbleeding (?:a lot|badly|heavily)\b|\b(?:heavy|severe) bleeding\b/i, 'heavy bleeding'],
   [/\b(?:face|arm|leg|side)\b(?:\s+\w+){0,3}\s+(?:numb|droop\w*|paraly[sz]ed)\b|\bnumb(?:ness)? (?:in|on) (?:my|one|the)\b|\b(?:face|arm|leg|side)\b (?:is not|isn'?t|will not|won'?t|does not|doesn'?t) (?:moving|move|working|work)\b|\b(?:can ?not|can't|cant) (?:move|feel) (?:my|one)\b|\bslurred\b/i, 'possible stroke signs'],
-  [/\blost my (?:child|kids?|son|daughter|baby)\b|\b(?:child|kids?|son|daughter|baby|boy|girl|wife|husband|mother|father|mom|dad)\b (?:is|are|has gone|have gone|went) (?:missing|lost)\b|\b(?:can ?not|can't|cant) find my (?:child|kids?|son|daughter|baby|wife|husband|mother|father|mom|dad)\b(?!'s)/i, 'a person is missing'],
+  [/\blost my (?:child|kids?|son|daughter|baby)\b|\b(?:child|kids?|son|daughter|baby|boy|girl|wife|husband|mother|father|mom|dad)\b (?:is|are|has gone|have gone|went)(?: not|n't)? (?:missing|lost)\b|\b(?:can ?not|can't|cant) find my (?:child|kids?|son|daughter|baby|wife|husband|mother|father|mom|dad)\b(?!'s)/i, 'a person is missing'],
   [/\b(?:kill|hurt) myself\b|\bwant to die\b|\bsuicid\w*/i, 'risk of self-harm'],
   [/\b(?:call 911|ambulance|emergency)\b/i, 'asked for emergency help'],
   [/\b(?:attacked|being followed|has a (?:gun|knife))\b/i, 'personal danger'],
@@ -65,6 +65,7 @@ const URGENT: [RegExp, string][] = [
 const MEDICINES =
   'acetaminophen albuterol alprazolam amlodipine amoxicillin aspirin atorvastatin azithromycin benadryl bupropion cetirizine citalopram clonazepam clopidogrel duloxetine eliquis epinephrine epipen escitalopram fluoxetine furosemide gabapentin hydrochlorothiazide hydrocodone ibuprofen insulin levothyroxine lisinopril loratadine losartan meloxicam metformin metoprolol montelukast naproxen omeprazole oxycodone pantoprazole penicillin prednisone rosuvastatin semaglutide sertraline simvastatin tamsulosin tramadol trazodone tylenol warfarin xarelto zoloft'.split(' ');
 const M = `(?:${MEDICINES.join('|')})`;
+const ALLERGEN = `(?:${M}|sulfa(?: drugs)?|codeine|morphine|antibiotics|cephalexin|iodine|contrast dye|latex|(?:tree )?nuts|peanuts?|shellfish|shrimp|fish|eggs?|milk|dairy|soy|wheat|gluten|sesame|strawberries|bees?|bee stings|pollen|dust|mold|cats|dogs|adhesive|nickel)`;
 const S = '(?:fever|cough|rash|hives|dizzy|dizziness|nausea|vomiting|headache|migraine|sore throat|diarrhea|swelling|(?:stomach|back|ear|tooth|knee|neck|shoulder) ?(?:pain|ache))';
 const DIGITS = '(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?';
 const DOSE = `${DIGITS} ?(?:mg|milligrams?|mcg|micrograms?|ml|milliliters?|units?)`;
@@ -91,6 +92,7 @@ const UNDERSTOOD = [
   `I (?:have|feel|(?:have|'ve) had|am|'m) (?<symptom>${listOf(`(?:an? )?(?:(?:bad|high|very|really) )?${S}`)})(?: (?:for|since) (?<long>${DURATION}))?`,
   `My (?<symptom2>(?:chest|head|throat|stomach|back|arm|leg|face|ear|tooth|knee|neck|shoulder) (?:has (?:felt|been) (?:tight|sore|swollen|numb|painful)|has hurt|hurts|aches))(?: (?:for|since) (?<long2>${DURATION}))?`,
   `I (?:only )?have (?:only )?(?<supply>(?:no|zero|${NUMBER}) (?:more )?(?:pills?|tablets?|doses?) left)`,
+  `I(?: am|'m)(?: also| very| severely)? allergic to (?<allergy>${listOf(ALLERGEN)})`,
   `My name is (?<name>${PROPER})`,
   `(?:My (?:birthday|birth date|date of birth) is|I was born(?: on)?) (?<born>${DATE})`,
   `(?:I have an|My) appointment(?: is)?(?: (?<day>today|tomorrow))?(?: at (?<time>${TIME}))?(?: with (?<doctor>Dr\\.? \\p{L}[\\p{L}'-]*))?(?: (?<day2>today|tomorrow))?`,
@@ -107,7 +109,7 @@ const UNDERSTOOD = [
 
 const LABEL: Record<string, string> = {
   medicine: 'Medicine', dose: 'Dose', symptom: 'Symptom', long: 'How long', supply: 'Supply left', name: 'Name', born: 'Date of birth',
-  day: 'Day', often: 'How often', interpreter: 'Asked for', time: 'Time', doctor: 'Appointment with', pain: 'Pain level', place: 'Going to', contact: 'Contact by',
+  day: 'Day', often: 'How often', interpreter: 'Asked for', time: 'Time', doctor: 'Appointment with', pain: 'Pain level', place: 'Going to', contact: 'Contact by', allergy: 'Allergy',
 };
 
 const PROPER_GROUPS = new Set(['name', 'place', 'doctor']);
@@ -138,16 +140,14 @@ const DENIAL = whole(`(?:I (?:do not|don't|dont) have|I have no|I(?: am|'m) not 
 const isDenial = (sentence: string) => sentence.length <= 200 && DENIAL.test(sentence);
 
 /** The only sentences left off the card: they ask for nothing. */
-const GREETING = whole(`I(?: am|'m) (?:deaf|hard of hearing)|hello|hi|thank you|thanks`);
+const GREETING = /^(?:(?:hi|hello),? )?(?:I(?: am|'m) (?:deaf|hard of hearing)|hello|hi|thank you|thanks)[.!]*$/i;
 const quote = (sentence: string) => {
   let end = sentence.length;
   while (end > 0 && '.!'.includes(sentence[end - 1]!)) end -= 1;
   return sentence.slice(0, end);
 };
 
-/** An allergy is shortened only when the sentence says nothing else. */
-const ONLY_ALLERGY = /^(?:(?:and|also)\s+)?I(?:'m| am)(?: also| very| severely)* allergic to ((?:(?!\b(?:I|but|not|no|never|nothing|anything|except|also|take|took|need)\b)[^;.!?])+)[.!]?$/i;
-const NO_ALLERGY = new RegExp(`^(?:(?:I have no|I do not have|I don't have|I dont have|no)(?: any)?(?: known)?(?: (?:drug|food|medicine|medication|${M}))? allerg(?:y|ies)|I(?:'m| am) not allergic to (?:anything|any (?:medicines?|medications?|drugs?|foods?)|${listOf(M)}))[.!]?$`, 'i');
+const NO_ALLERGY = new RegExp(`^(?:(?:I have no|I do not have|I don't have|I dont have|no)(?: any)?(?: known)?(?: (?:drug|food|medicine|medication|${M}))? allerg(?:y|ies)|I(?:'m| am) not allergic to (?:anything|any (?:medicines?|medications?|drugs?|foods?)|${listOf(ALLERGEN)}))[.!]?$`, 'i');
 
 /** Phones type curly apostrophes and hidden characters. The rules, and staff, see plain ones. */
 export const plain = (text: string): string =>
@@ -194,15 +194,51 @@ const GENERAL: Omit<Intent, 'match'> = {
   checklist: ['Read the message in full', 'Reply in writing or with signs'],
 };
 
-/** A reply that is nothing but the value asked for. Any other reply is shown next to its question, word for word. */
-const BARE_ANSWER: Partial<Record<string, [string, RegExp]>> = {
+/** Replies that are nothing but the value asked for. Those with a label are listed under it, the others next to their question. */
+const BARE_ANSWER: Partial<Record<string, [string | null, RegExp]>> = {
+  'What is your full name?': [null, whole(PROPER)],
   'What is your date of birth?': ['Date of birth', whole(DATE)],
   'How many milligrams is it?': ['Dose', whole(DOSE)],
   'Which medicine is it?': ['Medicine', whole(listOf(M))],
+  'When did it start?': [null, whole(`(?:${DURATION})(?: ago)?|today|this morning`)],
 };
 
-const PLAIN_YES = /^yes[.!]*$/i;
-const PLAIN_NO = /^no(?:,? (?:I (?:do not|don't)|thanks|thank you))?[.!]*$/i;
+const PLAIN_YES = /^(?:yes|yeah|yep)(?:,? (?:please|thanks|thank you|I am|I do|it is))?[.!]*$/i;
+const PLAIN_NO = /^(?:no|nope)(?:,? (?:I (?:do not|don't)|thanks|thank you))?[.!]*$/i;
+
+/** Words that can take back anything said before them, not only the last sentence. */
+const TAKES_BACK = /\b(?:wait|actually|sorry|mistaken?|wrong|mean|meant|false|instead|stop(?:ped)?|quit|kidding|joking|any ?more|no longer|used to|nothing|none|never ?mind|forget|ignore|lied|gone|nah|nope|that|that's|not true|not right|changed)\b|^no\b/i;
+
+/** "They are for my father." may point at any fact on the card. */
+const POINTS_BACK = /\b(?:it|they|them|these|those|this|for (?:my|him|her|someone))\b|\bmy \w+'s\b/i;
+
+/**
+ * Questions about one named thing. They leave the rest of the card alone. Any
+ * other question ("Are you Maria?", "Did you stop?") may be about anything said
+ * before it, so everything before it goes back to the customer's own words.
+ */
+const NAMED_TOPIC = new RegExp(`^(?:${[
+  ...new Set([...Object.values(INTENTS).flat(), GENERAL].flatMap((rule) => rule.ask.map(([question]) => question.slice(0, -1)))),
+  `(?:do you have|are you having|do you feel) ${DENIABLE}(?: (?:right now|now|today))?`,
+  'are you (?:pregnant|bleeding)',
+  'does it hurt(?:(?: right)? now)?',
+  `do you take ${M}`,
+  '(?:do you have|may I see|can I see|can you show me) (?:your |an? )?(?:insurance|insurance card|ID|photo ID|ticket)',
+  'do you want an? (?:generic|receipt|text)',
+].join('|')})\\?$`, 'i');
+const CONFIRMS = /^(?:are you sure|is (?:that|this|it) (?:right|correct))\?$/i;
+/** Questions that may be about an earlier "I do not have chest pain". */
+const ASKS_AGAIN = /\b(?:it|that|this|they|sure|still|again|back|now|really|ok|okay|well|feel\w*|hurts?|pains?|better|worse|right|wrong|start\w*|happen\w*|any(?:thing|where)?)\b/i;
+
+const SMALL_WORDS = new Set('have take need want with that this from they them when what your please about more some left there here will would could date full name'.split(' '));
+/** What a sentence is about: its longer words, cut short so that "allergic" meets "allergy". */
+const topicsOf = (text: string) => {
+  const topics = (text.toLowerCase().match(/[\p{L}\d]{4,}/gu) ?? []).filter((word) => !SMALL_WORDS.has(word)).map((word) => word.slice(0, 6));
+  return /\bdoes it hurt\b/i.test(text) ? [...topics, 'symptom'] : topics;
+};
+
+/** Staff in a hurry type "Chest pain" and wait for a yes. */
+export const namesDanger = (text: string) => [...EMERGENCY, BLEEDING].some(([pattern]) => pattern.test(plain(text)));
 
 /** One message the signer approved, with the staff question it answers, if any. */
 export interface Turn {
@@ -218,41 +254,72 @@ export function buildIntake(said: string | Turn[], place: Place): Intake {
   const sentences = spoken.map(({ sentence }) => sentence);
   const message = sentences.join('\n');
   const details: Detail[] = [];
+  const seen = new Set<string>();
   const add = (label: string, value: string, from: number, critical = true) => {
-    if (!details.some((d) => d.label === label && d.value.toLowerCase() === value.toLowerCase())) {
-      details.push({ label, value, from, critical });
-    }
+    const key = `${label}\n${value.toLowerCase()}`;
+    if (!seen.has(key)) details.push({ label, value, from, critical });
+    seen.add(key);
   };
 
   const saysNo = sentences.map((sentence) => PLAIN_NO.test(sentence));
   const facts = sentences.map(read);
   const deniesSymptom = sentences.map(isDenial);
   const deniesAllergy = sentences.map((sentence) => NO_ALLERGY.test(sentence));
-  /**
-   * A statement stands when nothing follows it, when the next sentence is
-   * understood, or when that sentence answers a staff question with anything but
-   * "No". It does not stand in "I do not have chest pain. This morning it
-   * started.", "I take metformin. That was last year." or "Are you sure?" "No."
-   */
-  const stands = spoken.map((_, from) => {
-    const next = spoken[from + 1];
-    if (!next) return true;
-    if (next.question !== null) return !saysNo[from + 1];
-    return facts[from + 1] !== null || deniesSymptom[from + 1]! || deniesAllergy[from + 1]! || ONLY_ALLERGY.test(next.sentence) || PLAIN_YES.test(next.sentence);
+  const bareAnswer = spoken.map(({ sentence, question }) => {
+    const answer = question ? BARE_ANSWER[question] : undefined;
+    return answer?.[1].test(sentence) && (answer[0] !== null || question !== NAME[0] || isProper(quote(sentence))) && !TAKES_BACK.test(sentence) ? answer : null;
   });
-  const denied = sentences.map((_, from) => deniesSymptom[from]! && stands[from]!);
+  const bareLabel = bareAnswer.map((answer) => answer?.[0] ?? null);
+  /** Nothing in the sentence is left over that could be about something else. */
+  const closed = spoken.map(({ sentence, question }, from) =>
+    facts[from] !== null || deniesSymptom[from]! || deniesAllergy[from]! || bareAnswer[from] !== null || PLAIN_YES.test(sentence) || (question !== null && saysNo[from]!));
+
+  /**
+   * A statement stands until something later may take it back: a sentence that is
+   * not understood and comes right after it, shares a word with it or points back
+   * ("Actually...", "They are for my father."), or a question staff wrote themselves.
+   * A denial of a danger word (`cleared`) falls in the same way, but a question
+   * about something else does not turn it into an emergency.
+   */
+  const stands: boolean[] = [];
+  const cleared: boolean[] = [];
+  let allInDoubt = false;
+  let denialsInDoubt = false;
+  const topics = new Set<string>();
+  const denialTopics = new Set<string>();
+  for (let from = spoken.length - 1; from >= 0; from -= 1) {
+    const next = spoken[from + 1];
+    if (next) {
+      const { sentence, question } = next;
+      if (question) {
+        const named = splitSentences(question).every((part) => NAMED_TOPIC.test(part));
+        const confirmed = CONFIRMS.test(question) && PLAIN_YES.test(sentence);
+        if (!named && !confirmed) allInDoubt = true;
+        if (!named && !confirmed && ASKS_AGAIN.test(question)) denialsInDoubt = true;
+        for (const topic of topicsOf(question)) topics.add(topic);
+      }
+      if (!closed[from + 1]) {
+        if (TAKES_BACK.test(sentence)) allInDoubt = denialsInDoubt = true;
+        if (POINTS_BACK.test(sentence)) allInDoubt = true;
+        for (const topic of topicsOf(sentence)) topics.add(topic), denialTopics.add(topic);
+      }
+    }
+    const { sentence, question } = spoken[from]!;
+    const about = topicsOf(question ? `${question} ${sentence}` : sentence);
+    if (deniesSymptom[from] || facts[from]?.some(([label]) => label === 'Symptom')) about.push('symptom');
+    const followed = next === undefined || closed[from + 1]!;
+    stands[from] = followed && !allInDoubt && !about.some((topic) => topics.has(topic));
+    cleared[from] = followed && !denialsInDoubt && !about.some((topic) => denialTopics.has(topic));
+  }
+  const denied = sentences.map((_, from) => deniesSymptom[from]! && cleared[from]!);
   // One "no fever" or "no allergies" anywhere, and staff read the symptoms or allergies in the customer's words.
   const listsSymptoms = !deniesSymptom.includes(true);
   const listsAllergies = !deniesAllergy.includes(true);
-  const bareLabel = spoken.map(({ sentence, question }) => {
-    const [label, value] = (question && BARE_ANSWER[question]) || [];
-    return label && value!.test(sentence) ? label : null;
-  });
   // Two names, two times or two doses: staff read both sentences, and no value is listed as the one.
   const valuesOf = new Map<string, Set<string>>();
   sentences.forEach((sentence, from) => {
     for (const label of [bareLabel[from], ...(facts[from] ?? []).map(([known]) => known)]) {
-      if (label && !['Medicine', 'Symptom', 'Asked for'].includes(label)) valuesOf.set(label, (valuesOf.get(label) ?? new Set()).add(sentence.toLowerCase()));
+      if (label && !['Medicine', 'Symptom', 'Allergy', 'Asked for'].includes(label)) valuesOf.set(label, (valuesOf.get(label) ?? new Set()).add(sentence.toLowerCase()));
     }
   });
   const isClear = (label: string) => (valuesOf.get(label)?.size ?? 0) <= 1;
@@ -270,7 +337,7 @@ export function buildIntake(said: string | Turn[], place: Place): Intake {
   const doubts = (rules: [RegExp, string][]) => rules.map(([pattern]): [RegExp, string] => [pattern, 'The customer says no to a danger word. Read their words below.']);
   const urgency: Intake['urgency'] =
     find(emergencies, 'emergency', (from) => !denied[from]) ??
-    find(emergencies, 'emergency', (from) => !saysNo[from], asked) ??
+    find(emergencies, 'emergency', (from) => !(saysNo[from] && cleared[from]), asked) ??
     find([LOW_SUPPLY], 'urgent', () => true) ??
     find(URGENT, 'urgent', (from) => !denied[from]) ??
     find(doubts([...emergencies, ...URGENT]), 'check', () => true) ??
@@ -278,12 +345,10 @@ export function buildIntake(said: string | Turn[], place: Place): Intake {
     { level: 'routine', reason: 'No danger words found. Please read the message.', from: null };
 
   spoken.forEach(({ sentence, question }, from) => {
-    const listed = stands[from] && facts[from]?.every(([label]) => (label === 'Symptom' ? listsSymptoms : isClear(label))) ? facts[from] : null;
-    const allergy = stands[from] && listsAllergies ? ONLY_ALLERGY.exec(sentence)?.[1]?.trim() : undefined;
+    const listed = stands[from] && facts[from]?.every(([label]) => (label === 'Symptom' ? listsSymptoms : label === 'Allergy' ? listsAllergies : isClear(label))) ? facts[from] : null;
     const bare = bareLabel[from];
-    if (allergy) add('Allergy', allergy, from);
-    else if (listed?.length) for (const [label, value] of listed) add(label, value, from, label !== 'Contact by' && label !== 'Asked for');
-    else if (GREETING.test(sentence)) return;
+    if (listed?.length) for (const [label, value] of listed) add(label, value, from, label !== 'Contact by' && label !== 'Asked for');
+    else if (!question && GREETING.test(sentence)) return;
     else if (bare && stands[from] && isClear(bare)) add(bare, quote(sentence), from);
     else add(question ? `Reply to "${question}"` : 'Customer says', quote(sentence), from);
   });

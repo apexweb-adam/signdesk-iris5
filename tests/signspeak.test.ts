@@ -53,6 +53,12 @@ describe('translate', () => {
     expect(waits[0]).toBe(7000);
   });
 
+  it('retries a 429 that carries no code', async () => {
+    api.failures.push({ status: 429 });
+    await client().translate({ model: 'iris.5.glance', input: video });
+    expect(waits[0]).toBe(500);
+  });
+
   it.each([[429, 'quota_exceeded'], [402, 'insufficient_credits'], [422, 'unsupported_media']])('does not retry %i %s', async (status, code) => {
     api.failures.push({ status, code });
     await expect(client().translate({ model: 'iris.5.glance', input: video })).rejects.toMatchObject({ code, status, requestId: expect.stringMatching(/^req_/) });

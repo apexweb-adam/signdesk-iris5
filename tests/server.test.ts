@@ -165,7 +165,7 @@ describe('proxy', () => {
     expect((await fetch(`${base}/api/v1/sign/translations/${job.segments![0]!.id}`)).status).toBe(404);
     expect((await fetch(`${base}/api/v1/sign/generations/${job.id}`)).status).toBe(404);
     expect(await codeOf(await create({ model: 'iris.5.glance', hint: 'anything', input: { data: 'AAAA', mime_type: 'video/mp4' } }))).toBe('invalid_parameter');
-    expect(await codeOf(await create({ model: 'iris.5.glance', input: { data: '', mime_type: 'video/mp4' } }))).toBe('invalid_parameter');
+    for (const data of ['', '   ', 'AAAA\n', 'data:video/mp4;base64,AAAA', '====']) expect(await codeOf(await create({ model: 'iris.5.glance', input: { data, mime_type: 'video/mp4' } })), data).toBe('invalid_parameter');
     expect(api.calls).toHaveLength(before);
   });
 

@@ -15,7 +15,7 @@ export interface ContractServer {
   server: Server;
   calls: { method: string; path: string; headers: IncomingMessage['headers']; body: any }[];
   /** Answers to give before behaving normally, first in first out. */
-  failures: { status: number; code: string; headers?: Record<string, string> }[];
+  failures: { status: number; code?: string; headers?: Record<string, string> }[];
   jobError: { code: string; message: string } | null;
   close: () => Promise<void>;
 }
@@ -47,7 +47,7 @@ export async function startContractServer({ pollsUntilDone = 2, text = LIVE_TEXT
     if (!req.headers.authorization) return fail(401, 'missing_api_key');
     if (req.headers.authorization !== `Bearer ${TEST_KEY}`) return fail(401, 'invalid_api_key', 'The API key is not valid.');
     const planned = state.failures.shift();
-    if (planned) return fail(planned.status, planned.code, planned.code, null, planned.headers);
+    if (planned) return planned.code ? fail(planned.status, planned.code, planned.code, null, planned.headers) : send(planned.status, {}, planned.headers);
 
     if (req.method === 'GET' && path === '/models') return send(200, { object: 'list', data: [{ id: 'iris.5.glance', status: 'active' }] });
 

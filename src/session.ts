@@ -1,5 +1,5 @@
 import type { Segment, SignTranslation } from '../shared/signspeak.ts';
-import { buildIntake, URGENCY_LABEL, type Intake, type Turn } from '../shared/intake.ts';
+import { buildIntake, namesDanger, splitSentences, URGENCY_LABEL, type Intake, type Turn } from '../shared/intake.ts';
 import { SIGNER_ANSWERS, type Place, type RealClip, type Scenario } from '../shared/scenarios.ts';
 
 export type Clip =
@@ -122,6 +122,10 @@ export function turnOf({ stage, entries }: Session): 'signer' | 'staff' {
   return entries.at(-1)?.from === 'signer' ? 'staff' : 'signer';
 }
 
+/** "Do you have chest pain? Please answer." asks something, and so does "Chest pain" typed without a mark. */
+const isQuestion = (sentence: string) =>
+  sentence.endsWith('?') || (sentence.split(/\s+/).length <= 4 && namesDanger(sentence)) || /^(?:(?:do|does|did|are|is|have|has|was|were|can|could|will|would) (?:you|your|it|he|she|they|the|this|that)|(?:what|when|where|which|who|how) (?:is|are|do|does|did|many|much|long|often))\b/i.test(sentence);
+
 /**
  * One card for the whole visit. Each approved message adds to it, so a birth
  * date sent as a reply lands next to the refill it belongs to.
@@ -133,7 +137,7 @@ export function intakeOf(entries: Entry[], place: Place): Intake | null {
   let open: string[] = [];
   for (const entry of entries) {
     if (entry.from === 'staff') {
-      if (entry.text.trimEnd().endsWith('?')) open.push(entry.text.trim());
+      open.push(...splitSentences(entry.text).filter(isQuestion));
     } else if (entry.origin === 'card' && entry.text === unclear) {
       continue;
     } else if (entry.origin === 'card' && !(SIGNER_ANSWERS as readonly string[]).includes(entry.text)) {

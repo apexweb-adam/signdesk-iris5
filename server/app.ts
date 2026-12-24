@@ -95,7 +95,7 @@ function isOurs(path: string, json: Record<string, unknown>, madeHere: Set<strin
   if (!hasOnly(json, ['model', 'input', 'hint', 'response_format']) || !(json.hint === undefined || HINTS.has(json.hint))) return false;
   if (!(json.response_format === undefined || json.response_format === 'json')) return false;
   if ('url' in input) return hasOnly(input, ['url']) && typeof input.url === 'string' && madeHere.has(`clip ${input.url}`);
-  return hasOnly(input, ['data', 'mime_type']) && typeof input.data === 'string' && input.data !== '' && typeof input.mime_type === 'string' && /^video\/[\w.-]{1,30}$/.test(input.mime_type);
+  return hasOnly(input, ['data', 'mime_type']) && typeof input.data === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(input.data) && typeof input.mime_type === 'string' && /^video\/[\w.-]{1,30}$/.test(input.mime_type);
 }
 
 /** Checks a create and returns what to send: the parsed JSON, so a repeated field cannot hide a second value. */

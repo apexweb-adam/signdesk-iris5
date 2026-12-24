@@ -56,7 +56,7 @@ describe('danger words', () => {
     'I do not have face but tongue swelling.', 'No fever, trouble breathing.', 'There is no ambulance.',
     'My chest, it hurts.', 'I have pain in the left side of my chest.', 'I want to die.', 'I have seizures.', 'She keeps passing out.', 'He is fainting.', 'I have taken too many pills.',
     'I am pregnant and bleeding.', "My face is numb and I can't move my arm.",
-    'My child is missing.', 'I lost my son.', "I can't find my daughter.",
+    'My child is missing.', 'My child is not missing.', 'I lost my son.', "I can't find my daughter.",
   ])('flags: %s', (text) => expect(level(text)).toBe('emergency'));
 
   it.each([
@@ -99,6 +99,8 @@ describe('details', () => {
   it.each([
     ['I take aspirin. I am allergic to penicillin and sulfa.', ['Medicine: aspirin', 'Allergy: penicillin and sulfa']],
     ['I am allergic to penicillin, aspirin, and ibuprofen.', ['Allergy: penicillin, aspirin, and ibuprofen']],
+    ...['none', "penicillin, wait, that isn't right", 'penicillin, actually wrong', 'penicillin, sorry false alarm', 'something in soap'].map((text): [string, string[]] => [`I am allergic to ${text}.`, [`Customer says: I am allergic to ${text}`]]),
+    ['I am allergic to peanuts, shellfish, and latex.', ['Allergy: peanuts, shellfish, and latex']],
     ['I have a penicillin allergy.', ['Customer says: I have a penicillin allergy']],
     ['My allergy is amoxicillin.', ['Customer says: My allergy is amoxicillin']],
     ['I am allergic to penicillin and I take metformin.', ['Customer says: I am allergic to penicillin and I take metformin']],
@@ -138,6 +140,9 @@ describe('details', () => {
     ['My name is Ana Lopez. My name is Maria Lopez.', ['Customer says: My name is Ana Lopez', 'Customer says: My name is Maria Lopez']],
     ['My appointment is at 2:30. My appointment is at 3:30.', ['Customer says: My appointment is at 2:30', 'Customer says: My appointment is at 3:30']],
     ['I take metformin 500 mg. I take lisinopril 10 mg.', ['Customer says: I take metformin 500 mg', 'Customer says: I take lisinopril 10 mg']],
+    ['I take warfarin. I have a cough. They are for my father.', ['Customer says: I take warfarin', 'Customer says: I have a cough', 'Customer says: They are for my father']],
+    ['I take metformin. My name is Ana Lopez. That was my old medicine.', ['Customer says: I take metformin', 'Customer says: My name is Ana Lopez', 'Customer says: That was my old medicine']],
+    ['I take metformin. I am pregnant. My metformin is finished.', ['Customer says: I take metformin', 'Customer says: I am pregnant', 'Customer says: My metformin is finished']],
     ['I am allergic to penicillin, never mind.', ['Customer says: I am allergic to penicillin, never mind']],
     ['I am allergic to penicillin. I have no allergies.', ['Customer says: I am allergic to penicillin', 'Customer says: I have no allergies']],
     ['I have a high fever. No fever.', ['Customer says: I have a high fever', 'Customer says: No fever']],
