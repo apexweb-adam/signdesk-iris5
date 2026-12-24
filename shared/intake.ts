@@ -64,7 +64,9 @@ const MEDICINE = new RegExp(`\\b(?:${MEDICINES.join('|')})\\b`, 'gi');
 const DOSES = /\b\d+(?:\.\d+)?\s*(?:mg|milligrams?|mcg|micrograms?|ml|milliliters?|units?)\b/gi;
 const SYMPTOMS =
   /\b(?:fever|cough|rash|hives|dizz(?:y|iness)|nausea|vomiting|headache|migraine|sore throat|diarrhea|swelling|(?:stomach|back|ear|tooth|knee|neck|shoulder) ?(?:pain|ache))\b/gi;
-const KNOWN = [...EMERGENCY.map(([pattern]) => pattern), SYMPTOMS];
+const KNOWN = [...EMERGENCY.map(([pattern]) => new RegExp(pattern.source, 'gi')), SYMPTOMS];
+/** A plain denial is short. A longer list keeps its alert. */
+const MAX_LISTED = 8;
 const NUMBER = '(?:\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)';
 
 const NEGATION = /\b(?:no|not|none|never|without|cannot|stop(?:ped|ping)?|quit|used to|instead|off|wrong|gives?|gave|makes?|made)\b|n't\b|\b(?:dont|cant|wont|didnt|doesnt)\b/i;
@@ -85,8 +87,9 @@ function isDenied(sentence: string, index: number, length: number): boolean {
   if (!start || !DENIAL_AFTER.test(sentence.slice(index + length))) return false;
   // "no fever or cough or" + the match: everything listed before it must be a known symptom.
   const listed = before.slice(start[0].length).split(/\bor\b/i);
+  if (listed.length > MAX_LISTED) return false;
   const last = listed.pop() ?? '';
-  const only = (text: string, known: RegExp[]) => known.reduce((rest, pattern) => rest.replace(new RegExp(pattern.source, 'gi'), ''), text).replace(FILLER, '').trim() === '';
+  const only = (text: string, known: RegExp[]) => known.reduce((rest, pattern) => rest.replace(pattern, ''), text).replace(FILLER, '').trim() === '';
   return only(last, []) && listed.every((item) => item.trim() !== '' && only(item, KNOWN));
 }
 
