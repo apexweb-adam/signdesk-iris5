@@ -257,7 +257,7 @@ function SignerCards({ onSay }: { onSay: Props['onSay'] }) {
           setTyping(false);
         }}>
           <label htmlFor="type">Type to staff</label>
-          <textarea id="type" rows={2} value={text} onChange={(event) => setText(event.target.value)} autoFocus />
+          <textarea id="type" rows={2} maxLength={2000} value={text} onChange={(event) => setText(event.target.value)} autoFocus />
           <button type="submit" className="primary">Show staff</button>
         </form>
       )}

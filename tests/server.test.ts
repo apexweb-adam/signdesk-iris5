@@ -155,6 +155,20 @@ describe('proxy', () => {
     expect((await fetch(`${base}/api/v1/sign/translations/${theirs.id}`, { headers: { 'x-signspeak-key': TEST_KEY } })).status).toBe(200);
   });
 
+  it('takes a job, a clip and a line only where each belongs', async () => {
+    const client = new SignSpeakClient({ baseUrl: `${base}/api/v1`, fetch, sleep: async () => {} });
+    const job = await client.translate({ model: 'iris.5.glance', input: { data: 'AAAA', mime_type: 'video/mp4' } });
+    const before = api.calls.length;
+    expect(await codeOf(await create({ model: 'iris.5.glance', input: { url: job.id } }))).toBe('invalid_parameter');
+    const feedback = await fetch(`${base}/api/v1/feedback`, { method: 'POST', body: JSON.stringify({ segment_id: job.id, rating: 'bad', correction: 'x' }) });
+    expect(await codeOf(feedback)).toBe('invalid_parameter');
+    expect((await fetch(`${base}/api/v1/sign/translations/${job.segments![0]!.id}`)).status).toBe(404);
+    expect((await fetch(`${base}/api/v1/sign/generations/${job.id}`)).status).toBe(404);
+    expect(await codeOf(await create({ model: 'iris.5.glance', hint: 'anything', input: { data: 'AAAA', mime_type: 'video/mp4' } }))).toBe('invalid_parameter');
+    expect(await codeOf(await create({ model: 'iris.5.glance', input: { data: '', mime_type: 'video/mp4' } }))).toBe('invalid_parameter');
+    expect(api.calls).toHaveLength(before);
+  });
+
   it('refuses a list where a word belongs, and an empty reply', async () => {
     expect(await codeOf(await create({ model: 'iris.5.glance', input: { data: 'AAAA', mime_type: ['video/mp4'] } }))).toBe('invalid_parameter');
     const empty = await fetch(`${base}/api/v1/sign/generations`, { method: 'POST', body: JSON.stringify({ model: 'slg.3.md', input: { text: ' ' } }) });

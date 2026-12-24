@@ -81,11 +81,41 @@ it('shows every yes and no next to its own question', () => {
     ask('4', 'Do you have chest pain?'), say('5', 'No', 'card'), ask('6', 'Please wait.'), say('7', 'Yes', 'card'),
   );
   expect(intakeOf(state.entries, 'pharmacy')!.details.map((detail) => `${detail.label}: ${detail.value}`)).toEqual([
-    'Medicine: metformin', 'Reply to "Do you still take it?": No', 'Reply to "Do you have chest pain?": No',
+    'Customer says: I take metformin', 'Reply to "Do you still take it?": No', 'Reply to "Do you have chest pain?": No', 'Customer says: Yes',
   ]);
-  expect(intakeOf(state.entries, 'pharmacy')!.urgency.level).toBe('routine');
+  expect(intakeOf(state.entries, 'pharmacy')!.urgency.level).toBe('check');
   const yes = play(say('1', 'Hello.', 'typed'), ask('2', 'Do you have chest pain?'), say('3', 'Yes', 'card'));
   expect(intakeOf(yes.entries, 'pharmacy')!.urgency.level).toBe('emergency');
+});
+
+it('keeps each answer with its own question, whatever came before', () => {
+  const ask = (text: string): Action => ({ type: 'reply', id: text, at: 1, text, clip: null, making: false });
+  const say = (text: string, origin: 'typed' | 'card' = 'typed'): Action => ({ type: 'say', id: text, at: 1, text, origin });
+  const read = (...actions: Action[]) => {
+    const intake = intakeOf(play(...actions).entries, 'clinic')!;
+    return [intake.urgency.level, ...intake.details.map((detail) => `${detail.label}: ${detail.value}`)];
+  };
+  const pain = 'Do you have chest pain?';
+  for (const origin of ['typed', 'card'] as const) {
+    expect(read(say('I need a checkup.'), ask('Please wait.'), say('Yes'), ask(pain), say('Yes', origin))).toEqual(
+      ['emergency', 'Customer says: I need a checkup', 'Customer says: Yes', `Reply to "${pain}": Yes`]);
+  }
+  const lost = 'I do not understand. Please say it another way.';
+  expect(read(say('Hi.'), ask(pain), ask('Please wait.'), say('Yes', 'card'))[0]).toBe('emergency');
+  expect(read(say('Hi.'), ask(pain), say(lost, 'card'), ask('Please look at me.'), say('Yes', 'card'))[0]).toBe('emergency');
+  expect(read(say('Hi.'), ask(pain), ask('What is your date of birth?'), say('Yes', 'card'))).toEqual(['emergency', `Reply to "${pain} What is your date of birth?": Yes`]);
+  expect(read(say('I do not have chest pain.'), ask('Please wait.'), say('Yes', 'card'))[0]).toBe('check');
+  expect(read(say('I was born on 5/4/1988.'), ask('What is your date of birth?'), say('5/5/1988'))).toEqual(
+    ['routine', 'Customer says: I was born on 5/4/1988', 'Reply to "What is your date of birth?": 5/5/1988']);
+  expect(read(say('Yes.'), ask(pain), say('Yes.'))).toEqual(['emergency', 'Customer says: Yes', `Reply to "${pain}": Yes`]);
+  expect(read(say('Hi.'), ask(pain), say('Yes, badly.'))[0]).toBe('emergency');
+  expect(read(say('Hi.'), ask(pain), say('A little.'))[0]).toBe('emergency');
+  expect(read(say('Hi.'), ask(pain), say('No, thank you.'))[0]).toBe('check');
+  expect(read(say('I do not have chest pain.'), ask('Are you sure?'), say('No', 'card'))[0]).toBe('emergency');
+  expect(read(say('I do not have chest pain.'), ask('What is your full name?'), say('Ana Lopez'))[0]).toBe('check');
+  expect(read(say('Hi.'), ask('What is your date of birth?'), say('05/04/1988'), ask('What is your full name?'), say('Ana Lopez'))).toEqual(
+    ['routine', 'Date of birth: 05/04/1988', 'Reply to "What is your full name?": Ana Lopez']);
+  expect(read(say('Hi.'), ask('Why are you here?'), say('I am pregnant.'))).toEqual(['routine', 'Reply to "Why are you here?": I am pregnant']);
 });
 
 it('does not let a staff reply wipe words the customer is still checking', () => {

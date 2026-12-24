@@ -8,6 +8,7 @@ import { stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { PLACES } from '../shared/scenarios.ts';
 import { AVATAR_MODEL, isIrisModel, SIGN_SPEAK_BASE } from '../shared/signspeak.ts';
 
 export interface AppOptions {
@@ -72,6 +73,7 @@ async function readBody(req: IncomingMessage, max: number): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
+const HINTS = new Set<unknown>(Object.values(PLACES).map((place) => place.hint));
 const MAX_TEXT = 1000;
 const MAX_SMALL_BODY = 64 * 1024;
 const isText = (value: unknown) => typeof value === 'string' && value.trim() !== '' && value.length <= MAX_TEXT;
@@ -85,15 +87,15 @@ const hasOnly = (value: object, names: string[]) => Object.keys(value).every((na
  */
 function isOurs(path: string, json: Record<string, unknown>, madeHere: Set<string>): boolean {
   if (path === '/feedback') {
-    return hasOnly(json, ['segment_id', 'rating', 'correction']) && typeof json.segment_id === 'string' && madeHere.has(json.segment_id) &&
+    return hasOnly(json, ['segment_id', 'rating', 'correction']) && typeof json.segment_id === 'string' && madeHere.has(`segment ${json.segment_id}`) &&
       json.rating === 'bad' && isText(json.correction);
   }
   const input = (json.input && typeof json.input === 'object' ? json.input : {}) as Record<string, unknown>;
   if (path === '/sign/generations') return hasOnly(json, ['model', 'input']) && hasOnly(input, ['text']) && isText(input.text);
-  if (!hasOnly(json, ['model', 'input', 'hint', 'response_format']) || !(json.hint === undefined || isText(json.hint))) return false;
+  if (!hasOnly(json, ['model', 'input', 'hint', 'response_format']) || !(json.hint === undefined || HINTS.has(json.hint))) return false;
   if (!(json.response_format === undefined || json.response_format === 'json')) return false;
-  if ('url' in input) return hasOnly(input, ['url']) && typeof input.url === 'string' && madeHere.has(input.url);
-  return hasOnly(input, ['data', 'mime_type']) && typeof input.data === 'string' && typeof input.mime_type === 'string' && /^video\/[\w.-]{1,30}$/.test(input.mime_type);
+  if ('url' in input) return hasOnly(input, ['url']) && typeof input.url === 'string' && madeHere.has(`clip ${input.url}`);
+  return hasOnly(input, ['data', 'mime_type']) && typeof input.data === 'string' && input.data !== '' && typeof input.mime_type === 'string' && /^video\/[\w.-]{1,30}$/.test(input.mime_type);
 }
 
 /** Checks a create and returns what to send: the parsed JSON, so a repeated field cannot hide a second value. */
@@ -121,12 +123,14 @@ export function createApp(options: AppOptions = {}) {
   } = options;
   const windows = new Map<string, { until: number; count: number }>();
 
+  /** "translations slrtx_1", "clip https://...", "segment seg_1": each kind is accepted only where it belongs. */
   const madeHere = new Set<string>();
   /** Jobs, avatar links and translated lines made with the shared key: the only ones it accepts back. */
-  const remember = (payload: Buffer) => {
+  const remember = (kind: string, payload: Buffer) => {
     try {
       const job = JSON.parse(payload.toString('utf8')) as { id?: unknown; output?: { url?: unknown } | null; segments?: { id?: unknown }[] } | null;
-      for (const made of [job?.id, job?.output?.url, ...(job?.segments ?? []).map((segment) => segment.id)]) if (typeof made === 'string') madeHere.add(made);
+      const made: [string, unknown][] = [[kind, job?.id], ['clip', job?.output?.url], ...(job?.segments ?? []).map((segment): [string, unknown] => ['segment', segment.id])];
+      for (const [type, id] of made) if (typeof id === 'string') madeHere.add(`${type} ${id}`);
       for (const oldest of madeHere) {
         if (madeHere.size <= 5000) break;
         madeHere.delete(oldest);
@@ -158,8 +162,8 @@ export function createApp(options: AppOptions = {}) {
     limit(route.creates ? 'create' : 'read', req.socket.remoteAddress ?? 'unknown');
 
     // A shared key reads and cancels only the jobs that were made here.
-    const jobId = route.creates ? undefined : path.split('/')[3];
-    if (!own && jobId && !madeHere.has(jobId)) throw new HttpError(404, 'not_found', 'This job was not made here.');
+    const [, , kind = '', jobId] = path.split('/');
+    if (!own && jobId && !madeHere.has(`${kind} ${jobId}`)) throw new HttpError(404, 'not_found', 'This job was not made here.');
 
     // Only creates carry a body. Anything sent with a cancel is left unread.
     const received = route.creates ? await readBody(req, path === '/sign/translations' ? MAX_BODY : MAX_SMALL_BODY) : undefined;
@@ -185,7 +189,7 @@ export function createApp(options: AppOptions = {}) {
       const timedOut = error instanceof DOMException && error.name === 'TimeoutError';
       throw new HttpError(timedOut ? 504 : 502, timedOut ? 'timeout' : 'upstream_unreachable', 'Sign-Speak did not answer.');
     }
-    if (!own && path.startsWith('/sign/')) remember(payload);
+    if (!own && path.startsWith('/sign/')) remember(kind, payload);
     for (const [name, value] of answer.headers) if (PASS_BACK.test(name)) res.setHeader(name, value);
     res.setHeader('cache-control', 'no-store');
     res.writeHead(answer.status).end(payload);

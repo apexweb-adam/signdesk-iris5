@@ -26,7 +26,7 @@ describe('bundled scenarios', () => {
     expect(intake.intent.id).toBe('check-in');
     expect(intake.urgency).toMatchObject({ level: 'emergency', reason: 'chest pain or tightness', from: 1 });
     const details = intake.details.map((d) => `${d.label}: ${d.value}`);
-    expect(details).toEqual(expect.arrayContaining(['Appointment with: Dr. Rivera', 'Time: 2:30', 'How long: three days', 'Customer says: I do not have a fever', 'Medicine: metformin', 'Asked for: ASL interpreter']));
+    expect(details).toEqual(expect.arrayContaining(['Appointment with: Dr. Rivera', 'Time: 2:30', 'Customer says: My chest has felt tight for three days', 'Customer says: I do not have a fever', 'Medicine: metformin', 'Asked for: ASL interpreter']));
     expect(intake.checklist[0]).toBe('Get medical or emergency help now');
     expect(intake.checklist[1]).toMatch(/interpreter/);
   });
@@ -99,13 +99,13 @@ describe('details', () => {
   it.each([
     ['I take aspirin. I am allergic to penicillin and sulfa.', ['Medicine: aspirin', 'Allergy: penicillin and sulfa']],
     ['I am allergic to penicillin, aspirin, and ibuprofen.', ['Allergy: penicillin, aspirin, and ibuprofen']],
-    ['I have a penicillin allergy.', ['Allergy: I have a penicillin allergy']],
-    ['My allergy is amoxicillin.', ['Allergy: My allergy is amoxicillin']],
-    ['I am allergic to penicillin and I take metformin.', ['Allergy: I am allergic to penicillin and I take metformin']],
-    ["I don't know if I have any allergies.", ["Allergy: I don't know if I have any allergies"]],
-    ['I am not allergic to penicillin but I am allergic to sulfa.', ['Allergy: I am not allergic to penicillin but I am allergic to sulfa']],
+    ['I have a penicillin allergy.', ['Customer says: I have a penicillin allergy']],
+    ['My allergy is amoxicillin.', ['Customer says: My allergy is amoxicillin']],
+    ['I am allergic to penicillin and I take metformin.', ['Customer says: I am allergic to penicillin and I take metformin']],
+    ["I don't know if I have any allergies.", ["Customer says: I don't know if I have any allergies"]],
+    ['I am not allergic to penicillin but I am allergic to sulfa.', ['Customer says: I am not allergic to penicillin but I am allergic to sulfa']],
     ['I am not allergic to penicillin.', ['Customer says: I am not allergic to penicillin']],
-    ["I'm not allergic to anything except penicillin.", ["Allergy: I'm not allergic to anything except penicillin"]],
+    ["I'm not allergic to anything except penicillin.", ["Customer says: I'm not allergic to anything except penicillin"]],
     ['I have no allergies.', ['Customer says: I have no allergies']],
   ])('never lists an allergy as a medicine: %s', (text, expected) => expect(pairs(text, 'pharmacy')).toEqual(expected));
 
@@ -117,7 +117,7 @@ describe('details', () => {
     'I take .5 mg clonazepam', 'I take 5-10 mg oxycodone', 'I take 2 1/2 mg warfarin', 'I take 2½ mg warfarin', 'I have twenty-two pills left', 'I take ten milligrams of warfarin',
     "Please don't text me", "I don't want to go to Albany", "I can't come at 2:30", "I don't have two pills left", 'My appointment is not at 2:30, it is at 3:30',
     'I do not want to get on the bus and go to Boston', 'I do not want to cancel and come at 5', 'I am not going to Albany, I am going to Boston', 'Do not text me, email me',
-    'My name is Ana and I need help',
+    'My name is Ana and I need help', 'MY NAME IS NOT JOHN', 'MY TRAIN TO NOT ALBANY WAS CANCELED', 'I WANT TO GO TO BED', 'My name is Ana Or Maria', 'I have an appointment with Dr. Not Rivera',
   ])('quotes instead of taking apart: %s', (text) => expect(pairs(`${text}.`, 'pharmacy')).toEqual([`Customer says: ${text}`]));
 
   it.each([
@@ -134,7 +134,14 @@ describe('details', () => {
   it.each([
     ['My name is Ana Lopez. Sorry, Maria Lopez.', ['Customer says: My name is Ana Lopez', 'Customer says: Sorry, Maria Lopez']],
     ['I take metformin. That was last year.', ['Customer says: I take metformin', 'Customer says: That was last year']],
-    ['I am allergic to penicillin. I mean sulfa.', ['Allergy: I am allergic to penicillin', 'Customer says: I mean sulfa']],
+    ['I am allergic to penicillin. I mean sulfa.', ['Customer says: I am allergic to penicillin', 'Customer says: I mean sulfa']],
+    ['My name is Ana Lopez. My name is Maria Lopez.', ['Customer says: My name is Ana Lopez', 'Customer says: My name is Maria Lopez']],
+    ['My appointment is at 2:30. My appointment is at 3:30.', ['Customer says: My appointment is at 2:30', 'Customer says: My appointment is at 3:30']],
+    ['I take metformin 500 mg. I take lisinopril 10 mg.', ['Customer says: I take metformin 500 mg', 'Customer says: I take lisinopril 10 mg']],
+    ['I am allergic to penicillin, never mind.', ['Customer says: I am allergic to penicillin, never mind']],
+    ['I am allergic to penicillin. I have no allergies.', ['Customer says: I am allergic to penicillin', 'Customer says: I have no allergies']],
+    ['I have a high fever. No fever.', ['Customer says: I have a high fever', 'Customer says: No fever']],
+    ['My chest hurts. I take metformin. No chest pain.', ['Customer says: My chest hurts', 'Medicine: metformin', 'Customer says: No chest pain']],
   ])('lists no fact that the next sentence may take back: %s', (text, expected) => expect(pairs(text)).toEqual(expected));
 
   it.each([
@@ -187,12 +194,17 @@ describe('details', () => {
   });
   it.each(['', '   ', '....', '((((', 'a'.repeat(20_000), 'no '.repeat(4000),
     `no ${'chest pain or '.repeat(1000)}chest pain`, 'pregnant '.repeat(15_000), 'bleeding '.repeat(15_000), 'take '.repeat(15_000), 'not at 2 '.repeat(15_000),
-    `no ${'a or an or any or '.repeat(200)}chest pain`, `no ${'fever or '.repeat(500)}chest pain`, 'trouble '.repeat(3000), 'pregnant '.repeat(3000), `I am allergic to ${'penicillin, '.repeat(500)}but no`,
+    `no ${'a or an or any or '.repeat(200)}chest pain`, `no ${'fever or '.repeat(500)}chest pain`, 'trouble '.repeat(3000), `1${'.'.repeat(60_000)}a`, `1${'!'.repeat(60_000)}a`, `I take ${'x'.repeat(60_000)}n't`, `My name is ${'Ana '.repeat(10_000)}`, 'My name is Ana. '.repeat(3000), 'I take metformin. '.repeat(3000), 'pregnant '.repeat(3000), `I am allergic to ${'penicillin, '.repeat(500)}but no`,
   ])('survives odd input %#', (text) => {
     const started = performance.now();
-    expect(() => [card(text), card(text, 'pharmacy')]).not.toThrow();
+    expect(() => [card(text), card(text, 'pharmacy'), criticalParts(text), checkReply(text)]).not.toThrow();
     expect(performance.now() - started).toBeLessThan(2000);
   });
+});
+
+it('asks about allergies whenever they come up and none is listed', () => {
+  for (const text of ['I have a penicillin allergy.', 'I am not allergic to latex.', 'I have no allergies.']) expect(card(text, 'pharmacy').checklist).toContain('Ask in writing about allergies');
+  expect(card('I am allergic to penicillin.', 'pharmacy').checklist[0]).toBe('Check the allergy: penicillin');
 });
 
 it('keeps "Dr. Rivera" in one sentence', () => {

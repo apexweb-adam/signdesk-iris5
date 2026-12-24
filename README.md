@@ -50,7 +50,7 @@ npm start              # http://127.0.0.1:8787
 
 **Turns are visual.** The side whose turn it is gets a thick pulsing edge and a label. No sound is used anywhere, and the microphone is never opened.
 
-**Staff get a card, not a paragraph.** Fixed rules turn the approved words into a request, an alert when there are danger words, the details and next steps. No second AI is involved. The card grows with the conversation, so a birth date sent as a reply lands next to the refill. A danger word is never dropped: "I can't walk without chest pain" is an emergency, and even "I do not have chest pain" asks staff to check. The rules take a sentence apart only when they understand all of it and the sentence after it. Everything else is on the card in the customer's own words.
+**Staff get a card, not a paragraph.** Fixed rules turn the approved words into a request, an alert when there are danger words, the details and next steps. No second AI is involved. The card grows with the conversation, so a birth date sent as a reply lands next to the refill. A danger word is never dropped: "I can't walk without chest pain" is an emergency, and even "I do not have chest pain" asks staff to check. The rules take a sentence apart only when they understand all of it and nothing after it puts it in doubt. Apart from greetings, everything else is on the card in the customer's own words.
 
 **Replies are checked for hearing assumptions.** Type "We will call your name" and SignDesk points out that it relies on hearing. It also flags long sentences and jargon, because English may be the customer's second language.
 

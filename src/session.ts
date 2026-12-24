@@ -1,5 +1,5 @@
 import type { Segment, SignTranslation } from '../shared/signspeak.ts';
-import { buildIntake, URGENCY_LABEL, type Intake } from '../shared/intake.ts';
+import { buildIntake, URGENCY_LABEL, type Intake, type Turn } from '../shared/intake.ts';
 import { SIGNER_ANSWERS, type Place, type RealClip, type Scenario } from '../shared/scenarios.ts';
 
 export type Clip =
@@ -127,16 +127,23 @@ export function turnOf({ stage, entries }: Session): 'signer' | 'staff' {
  * date sent as a reply lands next to the refill it belongs to.
  */
 export function intakeOf(entries: Entry[], place: Place): Intake | null {
-  const canned = new Set<string>(SIGNER_ANSWERS);
-  // A tapped "No" means something only next to the question it answers.
-  const isAnswer = (index: number) => /^(?:Yes|No)$/.test(entries[index]!.text) && /\?\s*$/.test(entries[index - 1]?.from === 'staff' ? entries[index - 1]!.text : '');
-  const said = entries.filter((entry, index): entry is SignerEntry => entry.from === 'signer' && (!canned.has(entry.text) || isAnswer(index)));
-  if (said.length === 0) return null;
-  const answers = entries.flatMap((entry, index) => {
-    const before = entries[index - 1];
-    return entry.from === 'signer' && (entry.origin !== 'card' || isAnswer(index)) && before?.from === 'staff' ? [{ question: before.text, answer: entry.text }] : [];
-  });
-  return buildIntake(said.map((entry) => entry.text).join('\n'), place, answers);
+  const unclear = SIGNER_ANSWERS[2];
+  const turns: Turn[] = [];
+  /** What staff asked since the customer last answered. "Please wait." or "I do not understand" in between changes nothing. */
+  let open: string[] = [];
+  for (const entry of entries) {
+    if (entry.from === 'staff') {
+      if (entry.text.trimEnd().endsWith('?')) open.push(entry.text.trim());
+    } else if (entry.origin === 'card' && entry.text === unclear) {
+      continue;
+    } else if (entry.origin === 'card' && !(SIGNER_ANSWERS as readonly string[]).includes(entry.text)) {
+      turns.push({ text: entry.text }); // The emergency and interpreter cards never answer a question.
+    } else {
+      turns.push({ text: entry.text, question: open.join(' ') || null });
+      open = [];
+    }
+  }
+  return turns.length === 0 ? null : buildIntake(turns, place);
 }
 
 /** The lines a signer checks: IRIS 5's segments, or the whole text when there are none. */

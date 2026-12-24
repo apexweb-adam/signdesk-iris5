@@ -110,6 +110,11 @@ const LABEL: Record<string, string> = {
   day: 'Day', often: 'How often', interpreter: 'Asked for', time: 'Time', doctor: 'Appointment with', pain: 'Pain level', place: 'Going to', contact: 'Contact by',
 };
 
+const PROPER_GROUPS = new Set(['name', 'place', 'doctor']);
+/** "Ana and I need help" is not a name. In capitals, "NOT JOHN" looks like one, so capitals are quoted. */
+const isProper = (value: string) =>
+  value.split(' ').every((word) => /^\p{Lu}/u.test(word) && /\p{Ll}/u.test(word) && !/^(?:no|not|never|or|and|but|now|then|maybe)$/i.test(word));
+
 /** The facts in a sentence, or null when any part of it is not understood. */
 function read(sentence: string): [string, string][] | null {
   if (sentence.length > 200) return null;
@@ -117,8 +122,7 @@ function read(sentence: string): [string, string][] | null {
     const match = pattern.exec(sentence);
     if (!match) continue;
     const facts = Object.entries(match.groups ?? {}).filter((entry): entry is [string, string] => Boolean(entry[1])).map(([group, value]) => [group.replace(/\d$/, ''), value] as const);
-    // "My name is Ana and I need help" is not a name.
-    if (facts.some(([group, value]) => (group === 'name' || group === 'place') && !value.split(' ').every((word) => /^\p{Lu}/u.test(word)))) return null;
+    if (facts.some(([group, value]) => PROPER_GROUPS.has(group) && !isProper(value.replace(/^dr\.? /i, '')))) return null;
     return facts.flatMap(([group, value]) => {
       const values = group === 'medicine' || group === 'symptom' ? value.split(/, and |, | and /i).map((item) => item.replace(/^an? /i, '')) : [value];
       return values.map((item): [string, string] => [LABEL[group]!,
@@ -135,10 +139,14 @@ const isDenial = (sentence: string) => sentence.length <= 200 && DENIAL.test(sen
 
 /** The only sentences left off the card: they ask for nothing. */
 const GREETING = whole(`I(?: am|'m) (?:deaf|hard of hearing)|hello|hi|thank you|thanks`);
-const quote = (sentence: string) => sentence.replace(/[.!]+$/, '');
+const quote = (sentence: string) => {
+  let end = sentence.length;
+  while (end > 0 && '.!'.includes(sentence[end - 1]!)) end -= 1;
+  return sentence.slice(0, end);
+};
 
 /** An allergy is shortened only when the sentence says nothing else. */
-const ONLY_ALLERGY = /^(?:(?:and|also)\s+)?I(?:'m| am)(?: also| very| severely)* allergic to ((?:(?!\b(?:I|but|not|no|nothing|anything|except|also|take|took|need)\b)[^;.!?])+)[.!]?$/i;
+const ONLY_ALLERGY = /^(?:(?:and|also)\s+)?I(?:'m| am)(?: also| very| severely)* allergic to ((?:(?!\b(?:I|but|not|no|never|nothing|anything|except|also|take|took|need)\b)[^;.!?])+)[.!]?$/i;
 const NO_ALLERGY = new RegExp(`^(?:(?:I have no|I do not have|I don't have|I dont have|no)(?: any)?(?: known)?(?: (?:drug|food|medicine|medication|${M}))? allerg(?:y|ies)|I(?:'m| am) not allergic to (?:anything|any (?:medicines?|medications?|drugs?|foods?)|${listOf(M)}))[.!]?$`, 'i');
 
 /** Phones type curly apostrophes and hidden characters. The rules, and staff, see plain ones. */
@@ -193,15 +201,22 @@ const BARE_ANSWER: Partial<Record<string, [string, RegExp]>> = {
   'Which medicine is it?': ['Medicine', whole(listOf(M))],
 };
 
-const YES_NO = /^(?:yes|no)[.!]*$/i;
+const PLAIN_YES = /^yes[.!]*$/i;
+const PLAIN_NO = /^no(?:,? (?:I (?:do not|don't)|thanks|thank you))?[.!]*$/i;
 
-/**
- * @param text everything the signer has approved so far, one message per line
- * @param answers staff questions with the signer's reply, word for word
- */
-export function buildIntake(text: string, place: Place, answers: { question: string; answer: string }[] = []): Intake {
-  const message = plain(text);
-  const sentences = splitSentences(message);
+/** One message the signer approved, with the staff question it answers, if any. */
+export interface Turn {
+  text: string;
+  question?: string | null;
+}
+
+/** @param said everything the signer has approved so far, or one message */
+export function buildIntake(said: string | Turn[], place: Place): Intake {
+  const turns: Turn[] = typeof said === 'string' ? [{ text: said }] : said;
+  const spoken = turns.flatMap(({ text, question }) =>
+    splitSentences(plain(text)).map((sentence, index) => ({ sentence, question: index === 0 && question ? plain(question).trim() : null })));
+  const sentences = spoken.map(({ sentence }) => sentence);
+  const message = sentences.join('\n');
   const details: Detail[] = [];
   const add = (label: string, value: string, from: number, critical = true) => {
     if (!details.some((d) => d.label === label && d.value.toLowerCase() === value.toLowerCase())) {
@@ -209,58 +224,76 @@ export function buildIntake(text: string, place: Place, answers: { question: str
     }
   };
 
-  /** One-sentence replies to a staff question. `label` is set when the reply is nothing but the value asked for. */
-  const replies = new Map<number, { question: string; label: string | null; plain: boolean }>();
-  let after = 0;
-  for (const { question, answer } of answers) {
-    const said = splitSentences(plain(answer));
-    const from = sentences.indexOf(said[0] ?? '', after);
-    if (from < 0) continue;
-    after = from + said.length;
-    if (said.length > 1 || !question.trim().endsWith('?')) continue;
-    const [label, value] = BARE_ANSWER[question] ?? [];
-    const bare = value?.test(said[0]!) ?? false;
-    replies.set(from, { question: question.trim(), label: bare ? label! : null, plain: bare || YES_NO.test(said[0]!) });
-  }
-
+  const saysNo = sentences.map((sentence) => PLAIN_NO.test(sentence));
   const facts = sentences.map(read);
-  const isAllergy = (sentence: string) => ONLY_ALLERGY.test(sentence) || NO_ALLERGY.test(sentence);
-  const understood = sentences.map((sentence, from) => facts[from] !== null || isDenial(sentence) || isAllergy(sentence) || Boolean(replies.get(from)?.plain));
-  // "I do not have chest pain. This morning it started." "I take metformin. That was last year."
-  const stands = sentences.map((_, from) => from + 1 === sentences.length || understood[from + 1]!);
-  const denied = sentences.map((sentence, from) => isDenial(sentence) && stands[from]!);
-  // "Yes" to "Do you have chest pain?" is chest pain.
-  const meant = sentences.map((sentence, from) => (/^yes\b/i.test(sentence) && replies.get(from)?.plain ? replies.get(from)!.question : sentence));
-  const find = (rules: [RegExp, string][], level: Urgency, among: (from: number) => boolean): Intake['urgency'] | null => {
-    for (const [from, sentence] of meant.entries()) {
-      const rule = among(from) && rules.find(([pattern]) => pattern.test(sentence));
+  const deniesSymptom = sentences.map(isDenial);
+  const deniesAllergy = sentences.map((sentence) => NO_ALLERGY.test(sentence));
+  /**
+   * A statement stands when nothing follows it, when the next sentence is
+   * understood, or when that sentence answers a staff question with anything but
+   * "No". It does not stand in "I do not have chest pain. This morning it
+   * started.", "I take metformin. That was last year." or "Are you sure?" "No."
+   */
+  const stands = spoken.map((_, from) => {
+    const next = spoken[from + 1];
+    if (!next) return true;
+    if (next.question !== null) return !saysNo[from + 1];
+    return facts[from + 1] !== null || deniesSymptom[from + 1]! || deniesAllergy[from + 1]! || ONLY_ALLERGY.test(next.sentence) || PLAIN_YES.test(next.sentence);
+  });
+  const denied = sentences.map((_, from) => deniesSymptom[from]! && stands[from]!);
+  // One "no fever" or "no allergies" anywhere, and staff read the symptoms or allergies in the customer's words.
+  const listsSymptoms = !deniesSymptom.includes(true);
+  const listsAllergies = !deniesAllergy.includes(true);
+  const bareLabel = spoken.map(({ sentence, question }) => {
+    const [label, value] = (question && BARE_ANSWER[question]) || [];
+    return label && value!.test(sentence) ? label : null;
+  });
+  // Two names, two times or two doses: staff read both sentences, and no value is listed as the one.
+  const valuesOf = new Map<string, Set<string>>();
+  sentences.forEach((sentence, from) => {
+    for (const label of [bareLabel[from], ...(facts[from] ?? []).map(([known]) => known)]) {
+      if (label && !['Medicine', 'Symptom', 'Asked for'].includes(label)) valuesOf.set(label, (valuesOf.get(label) ?? new Set()).add(sentence.toLowerCase()));
+    }
+  });
+  const isClear = (label: string) => (valuesOf.get(label)?.size ?? 0) <= 1;
+
+  const find = (rules: [RegExp, string][], level: Urgency, among: (from: number) => boolean, texts = sentences): Intake['urgency'] | null => {
+    for (const [from, text] of texts.entries()) {
+      const rule = among(from) && rules.find(([pattern]) => pattern.test(text));
       if (rule) return { level, reason: rule[1], from };
     }
     return null;
   };
+  // Any answer but a plain "No" to "Do you have chest pain?" is about chest pain.
+  const asked = spoken.map(({ question }) => question ?? '');
   const emergencies = /\bpregnan/i.test(message) ? [...EMERGENCY, BLEEDING] : EMERGENCY;
+  const doubts = (rules: [RegExp, string][]) => rules.map(([pattern]): [RegExp, string] => [pattern, 'The customer says no to a danger word. Read their words below.']);
   const urgency: Intake['urgency'] =
     find(emergencies, 'emergency', (from) => !denied[from]) ??
+    find(emergencies, 'emergency', (from) => !saysNo[from], asked) ??
     find([LOW_SUPPLY], 'urgent', () => true) ??
     find(URGENT, 'urgent', (from) => !denied[from]) ??
-    find([...emergencies, ...URGENT].map(([pattern]) => [pattern, 'The customer says no to a danger word. Read their sentence below.']), 'check', () => true) ??
+    find(doubts([...emergencies, ...URGENT]), 'check', () => true) ??
+    find(doubts(emergencies), 'check', () => true, asked) ??
     { level: 'routine', reason: 'No danger words found. Please read the message.', from: null };
 
-  sentences.forEach((sentence, from) => {
-    const listed = stands[from] ? facts[from] : null;
-    const reply = replies.get(from);
-    const allergy = ONLY_ALLERGY.exec(sentence)?.[1]?.trim();
-    if (/\ballerg/i.test(sentence) && !NO_ALLERGY.test(sentence)) add('Allergy', (stands[from] && allergy) || quote(sentence), from);
+  spoken.forEach(({ sentence, question }, from) => {
+    const listed = stands[from] && facts[from]?.every(([label]) => (label === 'Symptom' ? listsSymptoms : isClear(label))) ? facts[from] : null;
+    const allergy = stands[from] && listsAllergies ? ONLY_ALLERGY.exec(sentence)?.[1]?.trim() : undefined;
+    const bare = bareLabel[from];
+    if (allergy) add('Allergy', allergy, from);
     else if (listed?.length) for (const [label, value] of listed) add(label, value, from, label !== 'Contact by' && label !== 'Asked for');
-    else if (reply && facts[from] === null) add((stands[from] && reply.label) || `Reply to "${reply.question}"`, quote(sentence), from);
-    else if (!GREETING.test(sentence)) add('Customer says', quote(sentence), from);
+    else if (GREETING.test(sentence)) return;
+    else if (bare && stands[from] && isClear(bare)) add(bare, quote(sentence), from);
+    else add(question ? `Reply to "${question}"` : 'Customer says', quote(sentence), from);
   });
 
-  const asked = (rule: Intent, sentence: string) => rule.match.test(sentence) && (!NEGATION.test(sentence) || Boolean(rule.despiteNot?.test(sentence)));
-  const intent = INTENTS[place].find((rule) => sentences.some((sentence) => asked(rule, sentence))) ?? GENERAL;
+  const requests = (rule: Intent, sentence: string) => rule.match.test(sentence) && (!NEGATION.test(sentence) || Boolean(rule.despiteNot?.test(sentence)));
+  const intent = INTENTS[place].find((rule) => sentences.some((sentence) => requests(rule, sentence))) ?? GENERAL;
   const checklist = [...intent.checklist];
   const has = (label: string) => details.find((detail) => detail.label === label);
   for (const detail of details) if (detail.label === 'Allergy') checklist.unshift(`Check the allergy: ${detail.value}`);
+  if (!has('Allergy') && /\ballerg/i.test(message)) checklist.unshift('Ask in writing about allergies');
   if (has('Asked for')) checklist.unshift('Get a qualified ASL interpreter, in person or by video');
   else if (/\binterpreter\b/i.test(message)) checklist.unshift('Ask in writing if they want an ASL interpreter');
   const contact = has('Contact by');
@@ -274,7 +307,7 @@ export function buildIntake(text: string, place: Place, answers: { question: str
     urgency,
     details,
     ask: intent.ask
-      .filter(([question, known]) => !known.test(message) && !answers.some((item) => item.question === question))
+      .filter(([question, known]) => !known.test(message) && !turns.some((turn) => turn.question?.includes(question)))
       .map(([question]) => question),
     checklist,
   };
@@ -287,8 +320,8 @@ export function criticalParts(text: string): string[] {
   const line = plain(text);
   const names = [
     ...splitSentences(line).flatMap((sentence) => read(sentence) ?? []).filter(([label]) => label === 'Appointment with' || label === 'Going to').map(([, value]) => value),
-    ...[...line.matchAll(/\b[Mm]y name is (\p{Lu}[\p{L}'-]*(?: \p{Lu}[\p{L}'-]*)*)/gu)].map((match) => match[1]!),
-  ].map((value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    ...[...line.matchAll(/\b[Mm]y name is (\p{Lu}[\p{L}'-]{0,40}(?: \p{Lu}[\p{L}'-]{0,40}){0,3})/gu)].map((match) => match[1]!),
+  ].slice(0, 20).map((value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   return line.split(new RegExp(`(${[...names, CHECK_TWICE].join('|')})`, 'i'));
 }
 
