@@ -1,0 +1,71 @@
+import { useMemo, useState } from 'react';
+import { buildIntake } from '../../shared/intake.ts';
+import type { Place } from '../../shared/scenarios.ts';
+import { linesOf, ORIGIN_LABEL, type Stage } from '../session.ts';
+
+interface Props {
+  stage: Extract<Stage, { name: 'confirm' }>;
+  place: Place;
+  onApprove: (lines: string[], share: boolean) => void;
+  onBack: () => void;
+}
+
+/** Marks the words where a small mistake matters most: medicines, numbers, names, denials. */
+function Marked({ text, words }: { text: string; words: string[] }) {
+  const pattern = words.filter(Boolean).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length);
+  const parts = text.split(new RegExp(`(\\b(?:do not|don't|not|no|never|without)\\b${pattern.length ? `|${pattern.join('|')}` : ''})`, 'i'));
+  return <>{parts.map((part, index) => (index % 2 ? <mark key={index}>{part}</mark> : part))}</>;
+}
+
+export function Confirm({ stage, place, onApprove, onBack }: Props) {
+  const [lines, setLines] = useState(() => linesOf(stage.result).map((line) => line.text));
+  const [editing, setEditing] = useState<number | null>(null);
+  const [share, setShare] = useState(false);
+  const words = useMemo(
+    () => buildIntake(lines.join(' '), place).details.filter((detail) => detail.critical).map((detail) => detail.value),
+    [lines, place],
+  );
+  const changed = linesOf(stage.result).some((line, index) => line.text !== lines[index]);
+
+  return (
+    <div className="confirm">
+      <h3>Is this what you signed?</h3>
+      <p className="lead">Staff cannot see it yet. Tap a line to fix it.</p>
+      <ol className="lines">
+        {lines.map((line, index) => (
+          <li key={index}>
+            {editing === index ? (
+              <input
+                autoFocus aria-label={`Line ${index + 1}`} value={line}
+                onChange={(event) => setLines(lines.with(index, event.target.value))}
+                onBlur={() => setEditing(null)}
+                onKeyDown={(event) => event.key === 'Enter' && setEditing(null)}
+              />
+            ) : (
+              <button type="button" onClick={() => setEditing(index)}>
+                <span className="sr">Fix line {index + 1}: </span>
+                {line ? <Marked text={line} words={words} /> : <em>Line removed. Tap to write it again.</em>}
+              </button>
+            )}
+          </li>
+        ))}
+      </ol>
+      <p className={`origin ${stage.origin}`}>
+        {ORIGIN_LABEL[stage.origin]}. {stage.result.model}, {(stage.ms / 1000).toFixed(1)} s
+        {typeof stage.result.confidence === 'number' && `, relative score ${stage.result.confidence.toFixed(2)}`}
+      </p>
+      {changed && stage.origin === 'live' && (
+        <label className="check">
+          <input type="checkbox" checked={share} onChange={(event) => setShare(event.target.checked)} />
+          Send my fixes to Sign-Speak, so IRIS learns
+        </label>
+      )}
+      <div className="row">
+        <button type="button" className="primary big" disabled={!lines.some((line) => line.trim())} onClick={() => onApprove(lines, share)}>
+          Yes, show staff
+        </button>
+        <button type="button" onClick={onBack}>No, sign again</button>
+      </div>
+    </div>
+  );
+}

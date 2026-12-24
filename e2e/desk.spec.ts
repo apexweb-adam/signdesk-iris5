@@ -1,0 +1,120 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { LIVE_TEXT } from '../tests/contract-server.ts';
+
+const customer = (page: Page) => page.getByRole('region', { name: 'Customer' });
+const staff = (page: Page) => page.getByRole('region', { name: /Pharmacist|Front desk|Station staff/ });
+
+/** WCAG 2.2 A, AA and AAA contrast, no exceptions, and nothing wider than the screen. */
+async function check(page: Page) {
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+  const { violations } = await new AxeBuilder({ page }).options({ rules: { 'color-contrast-enhanced': { enabled: true } } }).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+}
+
+test('one click from landing to a request card, then a giant reply', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+  await page.goto('/');
+  await check(page);
+  await page.screenshot({ path: info.outputPath('1-start.png'), fullPage: true });
+
+  const started = Date.now();
+  await page.getByRole('button', { name: /Refill before it runs out/ }).click();
+  await expect(page.getByRole('heading', { name: 'Is this what you signed?' })).toBeVisible();
+  expect(Date.now() - started).toBeLessThan(10_000);
+  await expect(staff(page).getByText('lisinopril')).toHaveCount(0);
+  await check(page);
+  await page.screenshot({ path: info.outputPath('2-confirm.png'), fullPage: true });
+
+  await page.getByRole('button', { name: 'Yes, show staff' }).click();
+  await expect(staff(page).getByRole('heading', { name: 'Prescription refill' })).toBeInViewport();
+  await check(page);
+  await page.screenshot({ path: info.outputPath('3-card.png'), fullPage: true });
+
+  await staff(page).getByRole('button', { name: /ready in 20 minutes/ }).click();
+  await expect(customer(page).locator('.giant').first()).toBeInViewport();
+  await check(page);
+  await page.screenshot({ path: info.outputPath('4-reply.png'), fullPage: true });
+  await customer(page).getByRole('button', { name: 'Show full screen' }).click();
+  await check(page);
+  await page.screenshot({ path: info.outputPath('5-full.png') });
+  await page.getByRole('button', { name: 'Close' }).click();
+  await staff(page).getByRole('button', { name: 'End visit and erase' }).click();
+  await expect(page.getByText('lisinopril')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('every scenario and card works', async ({ page }, info) => {
+  await page.goto('/');
+  for (const [name, heading] of [['Check in with a symptom', 'Check in for an appointment'], ['Missed the announcement', 'Canceled, delayed or missed trip']] as const) {
+    await page.getByRole('button', { name: new RegExp(name) }).click();
+    await page.getByRole('button', { name: 'Yes, show staff' }).click();
+    await expect(staff(page).getByRole('heading', { name: heading })).toBeVisible();
+    await check(page);
+    await page.screenshot({ path: info.outputPath(`${heading.slice(0, 5)}.png`), fullPage: true });
+    await page.getByRole('button', { name: 'End visit and erase' }).click();
+  }
+  await customer(page).getByRole('button', { name: 'Emergency' }).click();
+  await expect(staff(page).getByRole('article', { name: 'Request card' })).toHaveClass(/emergency/);
+  await check(page);
+});
+
+test('demo mode never invents a translation for a camera clip', async ({ page }, info) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Use the camera' }).click();
+  await page.getByRole('button', { name: 'Turn on the camera' }).click();
+  await expect(page.getByRole('button', { name: 'Start signing' })).toBeVisible();
+  await check(page);
+  await page.screenshot({ path: info.outputPath('camera.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Start signing' }).click();
+  await expect(page.locator('.count')).toHaveText('3');
+  await page.getByRole('button', { name: 'I am done signing' }).click({ timeout: 10_000 });
+  await expect(page.getByRole('heading', { name: 'This clip needs live IRIS 5' })).toBeVisible();
+  await check(page);
+});
+
+test('live: camera clip, upload, ASL reply and inspector', async ({ page }, info) => {
+  await page.goto('http://127.0.0.1:4802/');
+  await expect(page.getByRole('button', { name: 'Live IRIS 5' })).toBeVisible();
+  await page.getByRole('button', { name: 'Use the camera' }).click();
+  await page.getByRole('button', { name: 'Turn on the camera' }).click();
+  await page.getByRole('button', { name: 'Start signing' }).click();
+  await page.waitForTimeout(4500);
+  await page.getByRole('button', { name: 'I am done signing' }).click();
+  await expect(page.getByText('Translated by IRIS 5')).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Yes, show staff' }).click();
+  await expect(staff(page).locator('.said')).toHaveText(LIVE_TEXT);
+
+  await staff(page).getByLabel('Or type a short reply').fill('Your refill is ready.');
+  await staff(page).getByRole('button', { name: 'Show the customer' }).click();
+  await expect(customer(page).locator('.reply-card video')).toBeAttached({ timeout: 15_000 });
+
+  await customer(page).getByRole('button', { name: 'Sign my answer' }).click();
+  await page.getByRole('button', { name: 'Upload a video' }).click();
+  await page.getByLabel('Choose an ASL video').setInputFiles('public/samples/real-book.mp4');
+  await expect(page.getByRole('button', { name: 'Yes, show staff' })).toBeVisible({ timeout: 15_000 });
+
+  await page.getByRole('button', { name: 'API inspector' }).click();
+  const inspector = page.getByRole('complementary', { name: 'API inspector' });
+  await expect(inspector.getByText('Simulated', { exact: true })).toHaveCount(0);
+  await inspector.locator('summary', { hasText: 'POST /v1/sign/translations' }).first().click();
+  await expect(inspector.getByText(/"model": "iris\.5\.glance"/).first()).toBeVisible();
+  await expect(inspector.getByText(/base64 video/)).toBeVisible();
+  await check(page);
+  await page.screenshot({ path: info.outputPath('inspector.png') });
+});
+
+test('customer screen follows the desk in a second window', async ({ page, context }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'I want an interpreter' }).click();
+  await staff(page).getByRole('button', { name: /getting an ASL interpreter/ }).click();
+  const second = await context.newPage();
+  await second.goto('/?screen=customer');
+  await expect(second.getByText('I am getting an ASL interpreter for you.')).toBeVisible();
+  await check(second);
+  await page.getByRole('button', { name: 'End visit and erase' }).click();
+  await expect(second.getByText('Welcome. You can sign here.')).toBeVisible();
+});

@@ -1,0 +1,135 @@
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp, type AppOptions } from '../server/app.ts';
+import { SignSpeakClient } from '../shared/signspeak.ts';
+import { LIVE_TEXT, startContractServer, TEST_KEY, type ContractServer } from './contract-server.ts';
+
+let api: ContractServer;
+let server: Server;
+let base: string;
+let dir: string;
+
+async function start(options: AppOptions = {}) {
+  server?.close();
+  const handle = createApp({ upstream: api.url, staticDir: dir, ...options });
+  server = createServer((req, res) => void handle(req, res));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+const create = (body: unknown = { model: 'iris.5.glance', input: { data: 'AAAA', mime_type: 'video/mp4' } }, headers: Record<string, string> = {}) =>
+  fetch(`${base}/api/v1/sign/translations`, { method: 'POST', body: JSON.stringify(body), headers });
+const codeOf = async (response: Response) => ((await response.json()) as { error: { code: string } }).error.code;
+
+beforeEach(async () => {
+  api = await startContractServer();
+  dir = await mkdtemp(join(tmpdir(), 'signdesk-'));
+  await mkdir(join(dir, 'assets'));
+  await writeFile(join(dir, 'index.html'), '<h1>desk</h1>');
+  await writeFile(join(dir, 'clip.mp4'), '0123456789');
+  await start({ apiKey: TEST_KEY });
+});
+afterEach(async () => {
+  server.closeAllConnections();
+  server.close();
+  await api.close();
+  await rm(dir, { recursive: true });
+});
+
+describe('proxy', () => {
+  it('runs a whole translation with the server key and never reveals it', async () => {
+    const client = new SignSpeakClient({ baseUrl: `${base}/api/v1`, fetch, sleep: async () => {} });
+    const result = await client.translate({ model: 'iris.5.glance', input: { data: 'AAAA', mime_type: 'video/mp4' } });
+    expect(result.text).toBe(LIVE_TEXT);
+    expect(api.calls.every((call) => call.headers.authorization === `Bearer ${TEST_KEY}`)).toBe(true);
+    const config = await (await fetch(`${base}/api/config`)).text();
+    expect(JSON.parse(config)).toEqual({ app: 'signdesk', serverKey: true });
+    expect(config).not.toContain(TEST_KEY);
+  });
+
+  it('passes back request-id and rate limits, and nothing internal', async () => {
+    const response = await create();
+    expect(response.status).toBe(202);
+    expect(response.headers.get('request-id')).toMatch(/^req_/);
+    expect(response.headers.get('x-ratelimit-remaining-requests')).toBe('599');
+    expect(response.headers.get('x-internal-secret')).toBeNull();
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('uses the visitor key for that request only, and logs nothing', async () => {
+    const log = vi.spyOn(console, 'log');
+    const error = vi.spyOn(console, 'error');
+    await start({});
+    expect(await codeOf(await create())).toBe('missing_api_key');
+    expect((await create(undefined, { 'x-signspeak-key': TEST_KEY })).status).toBe(202);
+    expect(await codeOf(await create())).toBe('missing_api_key');
+    expect(log).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it('rejects a malformed key before it leaves the server', async () => {
+    expect(await codeOf(await create(undefined, { 'x-signspeak-key': 'hello' }))).toBe('invalid_api_key');
+    expect(api.calls).toHaveLength(0);
+  });
+
+  it.each([
+    ['GET', '/api/v1/files'], ['GET', '/api/v1/usage'], ['GET', '/api/v1/sign/translations'], ['POST', '/api/v1/admin/api_keys'],
+    ['DELETE', '/api/v1/sign/translations/slrtx_1'], ['GET', '/api/v1/sign/translations/..%2f..%2fusage'],
+  ])('does not forward %s %s', async (method, path) => {
+    expect((await fetch(base + path, { method })).status).toBe(404);
+    expect(api.calls).toHaveLength(0);
+  });
+
+  it('only sends IRIS 5 and avatar jobs', async () => {
+    expect(await codeOf(await create({ model: 'slr.4.md', input: {} }))).toBe('invalid_model');
+    expect(await codeOf(await create(null))).toBe('invalid_model');
+    expect((await fetch(`${base}/api/v1/sign/translations`, { method: 'POST', body: '{' })).status).toBe(400);
+    expect(api.calls).toHaveLength(0);
+  });
+
+  it('refuses other websites', async () => {
+    expect(await codeOf(await create(undefined, { 'sec-fetch-site': 'cross-site' }))).toBe('cross_site');
+  });
+
+  it('limits creates per minute, and polling stays free', async () => {
+    let clock = 0;
+    await start({ apiKey: TEST_KEY, createsPerMinute: 2, now: () => clock });
+    const job = (await (await create()).json()) as { id: string };
+    await create();
+    expect(await codeOf(await create())).toBe('rate_limited');
+    expect((await fetch(`${base}/api/v1/sign/translations/${job.id}`)).status).toBe(200);
+    clock = 60_001;
+    expect((await create()).status).toBe(202);
+  });
+
+  it('answers 502 when Sign-Speak is down and 504 when it hangs', async () => {
+    await start({ apiKey: TEST_KEY, fetch: async () => { throw new TypeError('down'); } });
+    expect((await create()).status).toBe(502);
+    await start({
+      apiKey: TEST_KEY, timeoutMs: 20,
+      fetch: (_input, init) => new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))),
+    });
+    expect((await create()).status).toBe(504);
+  });
+});
+
+describe('static files', () => {
+  it('serves the app with security headers', async () => {
+    const response = await fetch(`${base}/?screen=customer`);
+    expect(await response.text()).toBe('<h1>desk</h1>');
+    expect(response.headers.get('permissions-policy')).toContain('camera=(self), microphone=()');
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+  it('serves byte ranges, which Safari needs for video', async () => {
+    const response = await fetch(`${base}/clip.mp4`, { headers: { range: 'bytes=2-5' } });
+    expect([response.status, await response.text(), response.headers.get('content-range')]).toEqual([206, '2345', 'bytes 2-5/10']);
+    expect((await fetch(`${base}/clip.mp4`, { headers: { range: 'bytes=50-' } })).status).toBe(416);
+  });
+  it('stays inside its folder', async () => {
+    expect((await fetch(`${base}/..%2f..%2f..%2f..%2fetc%2fpasswd`)).status).toBe(404);
+    expect((await fetch(`${base}/%E0%A4%A`)).status).toBe(400);
+  });
+});

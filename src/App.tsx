@@ -1,0 +1,167 @@
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { DEFAULT_MODEL, SignSpeakError, type IrisModel } from '../shared/signspeak.ts';
+import { PLACES, type Place } from '../shared/scenarios.ts';
+import { SCENARIO_URL_PREFIX } from '../shared/simulator.ts';
+import recorded from './recorded.json';
+import { emptySession, linesOf, reduce, turnOf, type Clip } from './session.ts';
+import { useSignSpeak } from './useSignSpeak.ts';
+import { useIdleReset } from './useIdleReset.ts';
+import { publish } from './components/SecondScreen.tsx';
+import { SignerPanel } from './components/SignerPanel.tsx';
+import { StaffPanel } from './components/StaffPanel.tsx';
+import { Inspector } from './components/Inspector.tsx';
+import { KeyDialog } from './components/KeyDialog.tsx';
+import { Transcript } from './components/Transcript.tsx';
+
+const recordedReplies: Record<string, { file: string }> = recorded.replies;
+const recordedScenarios: Record<string, unknown> = recorded.scenarios;
+
+const toBase64 = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+    reader.onerror = () => reject(new SignSpeakError('unreadable_file', 'This file could not be read.'));
+    reader.readAsDataURL(blob);
+  });
+
+export function App() {
+  const [session, dispatch] = useReducer(reduce, emptySession);
+  const [model, setModel] = useState<IrisModel>(DEFAULT_MODEL);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [keyOpen, setKeyOpen] = useState(false);
+  const [signReplies, setSignReplies] = useState(true);
+  const api = useSignSpeak();
+  const running = useRef<AbortController | null>(null);
+  const { client, live } = api;
+
+  const run = useCallback(async (clip: Clip) => {
+    running.current?.abort();
+    const controller = new AbortController();
+    running.current = controller;
+    const { signal } = controller;
+    const started = performance.now();
+    dispatch({ type: 'work', clip });
+    const onStatus = (status: string) => {
+      if (!signal.aborted && (status === 'queued' || status === 'in_progress')) dispatch({ type: 'step', step: status });
+    };
+    try {
+      const place = clip.kind === 'scenario' ? clip.scenario.place : session.place;
+      let input;
+      if (clip.kind === 'scenario' && !live) {
+        input = { url: SCENARIO_URL_PREFIX + clip.scenario.id };
+      } else if (clip.kind === 'scenario' && !recordedScenarios[clip.scenario.id]) {
+        // With a key, the sample becomes real signing: the avatar signs the script, then IRIS 5 reads it back.
+        dispatch({ type: 'step', step: 'preparing' });
+        const made = await client.generate({ text: clip.scenario.sentences.join(' ') }, { signal });
+        if (!made.output) throw new SignSpeakError('no_output', 'The avatar video is missing.');
+        dispatch({ type: 'step', step: 'sending', url: made.output.url });
+        input = { url: made.output.url };
+      } else {
+        const blob = clip.kind === 'own' ? clip.blob : await (await fetch(clip.url, { signal })).blob();
+        input = { data: await toBase64(blob), mime_type: blob.type.split(';')[0] || 'video/mp4' };
+      }
+      const result = await client.translate({ model, input, hint: PLACES[place].hint }, { signal, onStatus });
+      if (signal.aborted) return;
+      if (!result.text?.trim()) throw new SignSpeakError('no_signing', 'IRIS 5 found no signing in this clip.');
+      const origin = live ? 'live' : clip.kind === 'scenario' && recordedScenarios[clip.scenario.id] ? 'recorded' : 'simulated';
+      dispatch({ type: 'translated', result, origin, ms: Math.round(performance.now() - started) });
+    } catch (error) {
+      if (signal.aborted) return;
+      const known = error instanceof SignSpeakError ? error : new SignSpeakError('unknown', 'Something went wrong. Please try again.');
+      dispatch({ type: 'failed', code: known.code, message: known.message });
+    }
+  }, [client, live, model, session.place]);
+
+  const back = useCallback(() => {
+    running.current?.abort();
+    dispatch({ type: 'back' });
+  }, []);
+
+  const approve = (lines: string[], share: boolean) => {
+    if (session.stage.name !== 'confirm') return;
+    const original = linesOf(session.stage.result);
+    dispatch({ type: 'approve', id: crypto.randomUUID(), at: Date.now(), text: lines.map((line) => line.trim()).filter(Boolean).join(' ') });
+    if (!share || session.stage.origin !== 'live') return;
+    original.forEach((segment, index) => {
+      const fixed = lines[index]?.trim();
+      if (segment.id && fixed && fixed !== segment.text) {
+        // Best effort: the visit must not wait on feedback.
+        client.feedback({ segment_id: segment.id, rating: 'bad', correction: fixed }).catch(() => undefined);
+      }
+    });
+  };
+
+  const reply = async (text: string, replyId?: string) => {
+    const id = crypto.randomUUID();
+    const saved = replyId ? recordedReplies[replyId]?.file : undefined;
+    const making = !saved && live && signReplies;
+    dispatch({ type: 'reply', id, at: Date.now(), text, clip: saved ?? null, making });
+    if (!making) return;
+    const made = await client.generate({ text }).catch(() => null);
+    dispatch({ type: 'clip', id, clip: made?.output?.url ?? null });
+  };
+
+  const clear = useCallback(() => {
+    running.current?.abort();
+    dispatch({ type: 'clear' });
+    api.clearExchanges();
+  }, [api.clearExchanges]);
+
+  useEffect(() => publish(session.entries), [session.entries]);
+  const idle = useIdleReset(session.entries.length > 0 && session.stage.name !== 'working', clear);
+  const turn = turnOf(session);
+  useEffect(() => {
+    // Stacked on a phone, the side whose turn it is scrolls into view.
+    if (session.entries.length > 0 && matchMedia('(max-width: 860px)').matches) {
+      document.querySelector(`.${turn}.side`)?.scrollIntoView({ block: 'start' });
+    }
+  }, [turn, session.entries.length]);
+
+  return (
+    <>
+      <div className="screen-only app">
+        <header className="bar">
+          <h1><img src="./icon.svg" alt="" width="32" height="32" />SignDesk</h1>
+          <fieldset className="places">
+            <legend className="sr">Where are you?</legend>
+            {(Object.keys(PLACES) as Place[]).map((place) => (
+              <label key={place}>
+                <input type="radio" name="place" checked={session.place === place} onChange={() => dispatch({ type: 'place', place })} />
+                <span>{PLACES[place].label}</span>
+              </label>
+            ))}
+          </fieldset>
+          <div className="bar-end">
+            <button type="button" className={`mode ${live ? 'mode-live' : ''}`} onClick={() => setKeyOpen(true)}>
+              {live ? 'Live IRIS 5' : 'Demo: add a key'}
+            </button>
+            <button type="button" aria-expanded={inspectorOpen} aria-controls="inspector" onClick={() => setInspectorOpen(!inspectorOpen)}>
+              API inspector
+            </button>
+          </div>
+        </header>
+
+        <main className="counter">
+          <SignerPanel
+            session={session} live={live} active={turn === 'signer'} model={model} onModel={setModel}
+            onRun={run} onBack={back} onApprove={approve} onNeedKey={() => setKeyOpen(true)}
+            onSay={(text, origin) => dispatch({ type: 'say', id: crypto.randomUUID(), at: Date.now(), text, origin, intake: origin === 'typed' || text.startsWith('EMERGENCY') })}
+          />
+          <StaffPanel
+            session={session} live={live} active={turn === 'staff'}
+            signReplies={signReplies} onSignReplies={setSignReplies} onReply={reply} onClear={clear}
+          />
+        </main>
+        <Inspector open={inspectorOpen} onClose={() => setInspectorOpen(false)} exchanges={api.exchanges} live={live} direct={api.direct} />
+        {keyOpen && <KeyDialog api={api} onClose={() => setKeyOpen(false)} />}
+        {idle.secondsLeft !== null && (
+          <div className="idle" role="alertdialog" aria-labelledby="idle-title">
+            <p id="idle-title">Are you still here? This visit will be erased in <strong>{idle.secondsLeft}</strong> seconds.</p>
+            <button type="button" className="primary" autoFocus onClick={idle.stay}>I am still here</button>
+          </div>
+        )}
+      </div>
+      <Transcript entries={session.entries} />
+    </>
+  );
+}
