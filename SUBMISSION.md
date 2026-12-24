@@ -33,7 +33,7 @@ Turns are shown with a pulsing edge, never a sound. "I want an interpreter" and 
 Everything. SignDesk was started from an empty folder during the Submission Period. New work:
 
 - The signer-approves-first flow, with line-by-line fixes that can go back to Sign-Speak as feedback.
-- Rules that turn approved ASL translations into an intake card for three places. They handle denials ("I do not have chest pain"), keep allergies apart from medicines, and add later answers to the same card.
+- Rules that turn approved ASL translations into an intake card for three places. They never drop a danger word, quote what they do not fully understand, keep allergies apart from medicines, and add later answers to the same card.
 - A reply composer that warns about hearing assumptions, jargon and long sentences.
 - A typed Sign-Speak client that runs through our server, straight from the browser, or against a simulator.
 - A camera recorder with a framing guide, a low-light warning and a visual countdown.
@@ -60,13 +60,13 @@ Staff to customer: each reply goes to POST /v1/sign/generations (slg.3.md), so t
 
 Learning loop: if the signer agrees, each fixed line goes to POST /v1/feedback with its segment_id and correction.
 
-Soundness: every create has an Idempotency-Key, so a retry is not billed twice. 429, 500 and 503 back off and respect Retry-After. Canceling in the app cancels the job. The server keeps the key, forwards only eight routes, and logs nothing. The inspector shows every call with its status, latency and request-id.
+Soundness: every job has an Idempotency-Key, so a retry is not billed twice. 429, 500 and 503 back off and respect Retry-After. Canceling in the app stops the upload or cancels the job. The server keeps the key, forwards only eight routes, and logs nothing. The inspector shows every call with its status, latency and request-id.
 
 ## Technical verification (1000)
 
 Public repository: https://github.com/apexweb-adam/signdesk-iris5
 
-1. Open the prototype, add a key and press "API inspector". Run any sample. Every call is listed with its method, path, status, latency and Sign-Speak request-id, which you can match against your usage records. "Copy as curl" gives a command you can run yourself.
+1. Open the prototype, add a key and press "API inspector". Run any sample. Every call is listed with its method, path, status, latency and Sign-Speak request-id, which you can match against your usage records. "Copy as curl" gives the same call, with your key and video left out for you to fill in.
 2. shared/signspeak.ts is the whole client. server/app.ts is the whole proxy.
 3. "npm run verify" checks types, builds, and runs the unit, contract and browser tests. The contract tests use a strict stand-in written from your OpenAPI document. The browser tests check AAA contrast on each screen at 1280 and 375 px.
 4. Demo mode is labelled as simulated on screen, in the inspector and in the printed summary. It refuses to translate a video it cannot read.

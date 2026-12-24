@@ -68,7 +68,7 @@ it('does not file an emergency card as the answer to a question', () => {
     { type: 'say', id: '3', at: 3, text: 'EMERGENCY. I am Deaf. Please call 911 for me now.', origin: 'card' },
   );
   const intake = intakeOf(state.entries, 'pharmacy')!;
-  expect(intake.details).toEqual([]);
+  expect(intake.details.map((detail) => detail.label)).not.toContain('Date of birth');
   expect(intake.urgency.level).toBe('emergency');
   expect(intake.ask).toContain('What is your date of birth?');
 });

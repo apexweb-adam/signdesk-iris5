@@ -192,7 +192,7 @@ mark { background: transparent; color: var(--yellow); text-decoration: underline
 .said { font-size: clamp(1.35rem, 2.2vw, 1.75rem); font-weight: 650; line-height: 1.3; }
 .intake { border: 2px solid var(--paper-line); border-radius: var(--radius); overflow: clip; }
 .intake header { padding: 0.9rem 1.1rem; background: var(--paper-2); display: grid; gap: 0.35rem; }
-.intake.urgent header { background: var(--amber-soft); }
+.intake.urgent header, .intake.check header { background: var(--amber-soft); }
 .intake.emergency { border: 4px solid var(--red); }
 .intake.emergency header { background: var(--red); color: #fff; }
 .intake h3 { font-size: 1.35rem; }

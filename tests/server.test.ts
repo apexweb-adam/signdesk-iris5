@@ -85,7 +85,7 @@ describe('proxy', () => {
 
   it('only sends IRIS 5 and avatar jobs', async () => {
     expect(await codeOf(await create({ model: 'slr.4.md', input: {} }))).toBe('invalid_model');
-    expect(await codeOf(await create(null))).toBe('invalid_model');
+    expect(await codeOf(await create(null))).toBe('invalid_parameter');
     expect((await fetch(`${base}/api/v1/sign/translations`, { method: 'POST', body: '{' })).status).toBe(400);
     expect(api.calls).toHaveLength(0);
   });
@@ -128,6 +128,31 @@ describe('proxy', () => {
     expect(await codeOf(await create({ model: 'iris.5.glance', input: { data: 'AAAA', mime_type: 'video/mp4' }, metadata: { a: 'b' } }))).toBe('invalid_parameter');
     expect(api.calls).toHaveLength(0);
     expect((await create(linked, { 'x-signspeak-key': TEST_KEY })).status).toBe(202);
+  });
+
+  it('takes feedback on the shared key only for a line it translated', async () => {
+    const feedback = (body: string) => fetch(`${base}/api/v1/feedback`, { method: 'POST', body });
+    for (const body of ['{"anything":"at all"}', '[1,2,3]', 'null', '{"segment_id":"seg_of_someone_else","rating":"bad","correction":"x"}']) {
+      expect(await codeOf(await feedback(body))).toBe('invalid_parameter');
+    }
+    expect(api.calls).toHaveLength(0);
+    const client = new SignSpeakClient({ baseUrl: `${base}/api/v1`, fetch, sleep: async () => {} });
+    const result = await client.translate({ model: 'iris.5.glance', input: { data: 'AAAA', mime_type: 'video/mp4' } });
+    const segment_id = result.segments![0]!.id;
+    expect(await codeOf(await feedback(JSON.stringify({ segment_id, rating: 'bad', correction: 'x', comment: 'spam' })))).toBe('invalid_parameter');
+    expect((await feedback(JSON.stringify({ segment_id, rating: 'bad', correction: 'two pills' }))).status).toBe(201);
+  });
+
+  it('sends on what it checked, not a repeated field', async () => {
+    const body = '{"model":"iris.5.glance","input":{"url":"https://attacker.example/a.mp4"},"input":{"data":"AAAA","mime_type":"video/mp4"}}';
+    expect((await fetch(`${base}/api/v1/sign/translations`, { method: 'POST', body })).status).toBe(202);
+    expect(api.calls[0]!.body).toEqual({ model: 'iris.5.glance', input: { data: 'AAAA', mime_type: 'video/mp4' } });
+  });
+
+  it('does not take a clip made with a visitor key on the shared key', async () => {
+    const own = new SignSpeakClient({ baseUrl: `${base}/api/v1`, fetch, sleep: async () => {}, headers: { 'x-signspeak-key': TEST_KEY } });
+    const made = await own.generate({ text: 'Hi' });
+    expect(await codeOf(await create({ model: 'iris.5.glance', input: { url: made.output!.url } }))).toBe('invalid_parameter');
   });
 
   it('accepts the link of an avatar clip it just made', async () => {

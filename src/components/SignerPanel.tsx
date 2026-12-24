@@ -75,7 +75,7 @@ export function SignerPanel(props: Props) {
       )}
 
       {stage.name === 'confirm' && (
-        <Confirm key={stage.result.id} stage={stage} place={session.place} onApprove={onApprove} onBack={onBack} />
+        <Confirm key={stage.result.id} stage={stage} onApprove={onApprove} onBack={onBack} />
       )}
 
       {stage.name === 'failed' && (

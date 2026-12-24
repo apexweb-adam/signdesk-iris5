@@ -74,36 +74,44 @@ async function readBody(req: IncomingMessage, max: number): Promise<Buffer> {
 
 const MAX_TEXT = 1000;
 const MAX_SMALL_BODY = 64 * 1024;
-const isShort = (value: unknown, max: number) => value === undefined || (typeof value === 'string' && value.length <= max);
+const isText = (value: unknown) => typeof value === 'string' && value.length <= MAX_TEXT;
 const hasOnly = (value: object, names: string[]) => Object.keys(value).every((name) => names.includes(name));
 
 /**
- * Forwards this app's models only. On the shared server key it also accepts only
- * the exact requests SignDesk makes: an uploaded clip, an avatar clip Sign-Speak
- * just returned through this server, or one short reply to sign. Every other
- * field of the API is refused, so a new one cannot be used to spend the key.
+ * The exact requests SignDesk makes: an uploaded clip or an avatar clip made
+ * through this server, one short reply to sign, or a fix to a line translated
+ * here. Every other field of the API is refused, so a new one cannot be used to
+ * spend the shared key.
  */
-function checkCreate(path: string, body: Buffer, shared: boolean, madeHere: Set<string>): void {
+function isOurs(path: string, json: Record<string, unknown>, madeHere: Set<string>): boolean {
+  if (path === '/feedback') {
+    return hasOnly(json, ['segment_id', 'rating', 'correction']) && madeHere.has(String(json.segment_id)) &&
+      json.rating === 'bad' && isText(json.correction);
+  }
+  const input = (json.input && typeof json.input === 'object' ? json.input : {}) as Record<string, unknown>;
+  if (path === '/sign/generations') return hasOnly(json, ['model', 'input']) && hasOnly(input, ['text']) && isText(input.text);
+  if (!hasOnly(json, ['model', 'input', 'hint', 'response_format']) || !(json.hint === undefined || isText(json.hint))) return false;
+  if (!(json.response_format === undefined || json.response_format === 'json')) return false;
+  if ('url' in input) return hasOnly(input, ['url']) && typeof input.url === 'string' && madeHere.has(input.url);
+  return hasOnly(input, ['data', 'mime_type']) && typeof input.data === 'string' && /^video\/[\w.-]{1,30}$/.test(String(input.mime_type));
+}
+
+/** Checks a create and returns what to send: the parsed JSON, so a repeated field cannot hide a second value. */
+function checkCreate(path: string, body: Buffer, shared: boolean, madeHere: Set<string>): Buffer {
   let json: Record<string, unknown> | null;
   try {
     json = JSON.parse(body.toString('utf8')) as Record<string, unknown> | null;
   } catch {
     throw new HttpError(400, 'invalid_parameter', 'The body is not valid JSON.');
   }
-  if (path === '/feedback') return;
-  const translating = path === '/sign/translations';
-  if (!json || !(translating ? isIrisModel(json.model) : json.model === AVATAR_MODEL)) {
+  if (!json || typeof json !== 'object' || Array.isArray(json)) throw new HttpError(400, 'invalid_parameter', 'The body is not a JSON object.');
+  if (path !== '/feedback' && !(path === '/sign/translations' ? isIrisModel(json.model) : json.model === AVATAR_MODEL)) {
     throw new HttpError(400, 'invalid_model', 'SignDesk only sends iris.5.* and avatar jobs.');
   }
-  if (!shared) return;
-  const input = (json.input && typeof json.input === 'object' ? json.input : {}) as Record<string, unknown>;
-  const ours = translating
-    ? hasOnly(json, ['model', 'input', 'hint', 'response_format']) && isShort(json.hint, MAX_TEXT) && isShort(json.response_format, 20) &&
-      (typeof input.url === 'string'
-        ? hasOnly(input, ['url']) && madeHere.has(input.url)
-        : hasOnly(input, ['data', 'mime_type']) && typeof input.data === 'string' && isShort(input.mime_type, 40))
-    : hasOnly(json, ['model', 'input']) && hasOnly(input, ['text']) && typeof input.text === 'string' && input.text.length <= MAX_TEXT;
-  if (!ours) throw new HttpError(400, 'invalid_parameter', 'This server only takes uploaded clips and short replies.');
+  if (shared && !isOurs(path, json, madeHere)) {
+    throw new HttpError(400, 'invalid_parameter', 'This server only takes uploaded clips, short replies and fixes to them.');
+  }
+  return Buffer.from(JSON.stringify(json));
 }
 
 export function createApp(options: AppOptions = {}) {
@@ -114,12 +122,15 @@ export function createApp(options: AppOptions = {}) {
   const windows = new Map<string, { until: number; count: number }>();
 
   const madeHere = new Set<string>();
+  /** Avatar links and translated lines made with the shared key: the only ones it accepts back. */
   const remember = (payload: Buffer) => {
     try {
-      const url = (JSON.parse(payload.toString('utf8')) as { output?: { url?: unknown } | null })?.output?.url;
-      if (typeof url !== 'string') return;
-      madeHere.add(url);
-      if (madeHere.size > 500) madeHere.delete(madeHere.values().next().value!);
+      const job = JSON.parse(payload.toString('utf8')) as { output?: { url?: unknown } | null; segments?: { id?: unknown }[] } | null;
+      for (const made of [job?.output?.url, ...(job?.segments ?? []).map((segment) => segment.id)]) if (typeof made === 'string') madeHere.add(made);
+      for (const oldest of madeHere) {
+        if (madeHere.size <= 5000) break;
+        madeHere.delete(oldest);
+      }
     } catch { /* Not JSON: nothing to remember. */ }
   };
 
@@ -147,8 +158,8 @@ export function createApp(options: AppOptions = {}) {
     limit(route.creates ? 'create' : 'read', req.socket.remoteAddress ?? 'unknown');
 
     // Only creates carry a body. Anything sent with a cancel is left unread.
-    const body = route.creates ? await readBody(req, path === '/sign/translations' ? MAX_BODY : MAX_SMALL_BODY) : undefined;
-    if (body) checkCreate(path, body, !own, madeHere);
+    const received = route.creates ? await readBody(req, path === '/sign/translations' ? MAX_BODY : MAX_SMALL_BODY) : undefined;
+    const body = received && checkCreate(path, received, !own, madeHere);
 
     const idempotencyKey = req.headers['idempotency-key'];
     let answer: Response;
@@ -170,7 +181,7 @@ export function createApp(options: AppOptions = {}) {
       const timedOut = error instanceof DOMException && error.name === 'TimeoutError';
       throw new HttpError(timedOut ? 504 : 502, timedOut ? 'timeout' : 'upstream_unreachable', 'Sign-Speak did not answer.');
     }
-    if (path.startsWith('/sign/generations')) remember(payload);
+    if (!own && path.startsWith('/sign/')) remember(payload);
     for (const [name, value] of answer.headers) if (PASS_BACK.test(name)) res.setHeader(name, value);
     res.setHeader('cache-control', 'no-store');
     res.writeHead(answer.status).end(payload);

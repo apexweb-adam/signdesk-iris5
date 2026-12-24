@@ -123,7 +123,7 @@ export function App() {
   }, [api.clearExchanges]);
 
   useEffect(() => publish(session.entries), [session.entries]);
-  const idle = useIdleReset(session.stage.name !== 'working' && (session.entries.length > 0 || session.stage.name !== 'pick' || typed), clear);
+  const idle = useIdleReset(session.stage.name !== 'working' && (session.entries.length > 0 || session.stage.name !== 'pick' || typed || api.exchanges.length > 0), clear);
   const turn = turnOf(session);
   useEffect(() => {
     // Whoever's turn it is starts at the top of their own side.

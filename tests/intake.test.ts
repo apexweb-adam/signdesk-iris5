@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildIntake, checkReply, criticalWords, splitSentences } from '../shared/intake.ts';
+import { buildIntake, checkReply, criticalParts, splitSentences } from '../shared/intake.ts';
 import { SCENARIOS, type Place } from '../shared/scenarios.ts';
 
 const card = (text: string, place: Place = 'clinic') => buildIntake(text, place);
@@ -35,6 +35,7 @@ describe('bundled scenarios', () => {
     expect(intake.intent.id).toBe('disruption');
     expect(intake.urgency.level).toBe('urgent');
     expect(intake.details).toContainEqual({ label: 'Going to', value: 'Albany', from: 0, critical: true });
+    expect(intake.details.map((d) => d.value)).toContain('I did not hear the announcement');
   });
 });
 
@@ -49,26 +50,45 @@ describe('danger words', () => {
     'No, I have chest pain.', 'The chest pain does not stop.', 'I have not eaten and there is chest pressure.',
     "I can't walk without chest pain.", 'I cannot take a deep breath without chest pain.', 'No relief from chest pain.', 'No relief from fever or chest pain.', 'I do not want to wait or chest pain.', 'Never had this before chest pain.',
     'Pain in chest.', 'I am not able to breathe.', 'My lips are swelling and I need my EpiPen.', 'No fever chest pain.', 'I do not have a fever chest pain.', 'No rash chest is tight.', 'No trouble sleeping hard to breathe.',
+    // Phones type a curly apostrophe, and pasted text can hide characters.
+    'I can’t breathe.', 'She isn’t breathing.', 'My arm isn’t moving.', 'I canʼt find my son.', 'I cant breathe.', 'He isnt breathing.', 'chest pa​in',
+    'I do not have pain but tight chest.', 'I do not have pain and tight chest.', 'I have no fever or pain but tight chest.', 'It is not hard but short breath.',
+    'I do not have face but tongue swelling.', 'No fever, trouble breathing.', 'There is no ambulance.',
+    'I have seizures.', 'She keeps passing out.', 'He is fainting.', 'I have taken too many pills.',
     'I am pregnant and bleeding.', "My face is numb and I can't move my arm.",
     'My child is missing.', 'I lost my son.', "I can't find my daughter.",
   ])('flags: %s', (text) => expect(level(text)).toBe('emergency'));
 
   it.each([
-    'I do not have chest pain.', 'No chest pain.', 'I have no trouble breathing.', 'I never had a seizure.', 'I do not have chest pain or trouble breathing.',
-    "I'm not having chest pain.", "I don't have any chest pain.", 'No chest pain today.', 'My chest x-ray is ready.',
-    'No fever or cough or chest pain.',
-    'I need a checkup.', 'I am pregnant.', 'My son lost his ticket.',
+    'I do not have chest pain.', 'No chest pain.', 'I have no trouble breathing.', 'I have no seizures.', 'I don’t have chest pain.', 'I do not have chest pain or trouble breathing.',
+    "I'm not having chest pain.", "I don't have any chest pain.", 'No chest pain today.', 'No fever or cough or chest pain.',
+    'I do not have chest pain. I take metformin.', 'I do not have chest pain. No fever.',
+  ])('lowers a plain denial to Check, never to No alert: %s', (text) => expect(level(text)).toBe('check'));
+
+  it.each([
+    'My chest x-ray is ready.', 'I need a checkup.', 'I am pregnant.', 'My son lost his ticket.',
   ])('does not flag: %s', (text) => expect(level(text)).toBe('routine'));
 
   it.each([
     'I did not have chest pain yesterday, today I do.', 'I never had chest pain, now I do.', 'I have never had a seizure, I am having one now.',
     "I didn't have chest pain yesterday but now I do.", "I didn't have chest pain today until an hour ago.", 'I do not have chest pain, wait yes I do.',
     'I had no chest pain yesterday.', 'I never had chest pain. Now I do.', 'I do not have chest pain. Wait, yes.', "No can't breathe.",
-    'I am not bleeding heavily, I am pregnant.', 'I am pregnant. I am bleeding.', "He isn't breathing.", 'My arm is not moving.',
+    'I am not bleeding heavily, I am pregnant.', 'I never had a seizure.',
+    'I do not have chest pain. Yesterday I did.', 'I do not have chest pain. Only when I walk.', 'I did not have chest pain. This morning it started.', 'I do not have chest pain. That is wrong.',
+    'I am pregnant. I am bleeding.', "He isn't breathing.", 'My arm is not moving.',
   ])('one word beyond a plain denial keeps the alert: %s', (text) => expect(level(text)).toBe('emergency'));
 
   it.each(['I have no insulin left.', 'I do not have any pills left.', 'I do not have two pills left, I have none.'])(
     'never talks down a low supply: %s', (text) => expect(level(text, 'pharmacy')).toBe('urgent'));
+
+  it('does not call a large supply low', () => {
+    for (const text of ['I have twenty-two pills left.', 'I have twenty two pills left.', 'I have 1,2 pills.']) expect(level(text, 'pharmacy')).toBe('routine');
+  });
+
+  it('always shows the sentence behind an alert, and one that may take a denial back', () => {
+    expect(pairs('Someone is unconscious.')).toEqual(['Customer says: Someone is unconscious']);
+    expect(pairs('I do not have chest pain. Only when I walk.')).toEqual(['Customer says: I do not have chest pain', 'Customer says: Only when I walk']);
+  });
 
   it('shows a denial to staff word for word', () => {
     expect(pairs('I do not have chest pain or trouble breathing.')).toEqual(['Customer says: I do not have chest pain or trouble breathing']);
@@ -85,6 +105,7 @@ describe('details', () => {
     ["I don't know if I have any allergies.", ["Allergy: I don't know if I have any allergies"]],
     ['I am not allergic to penicillin but I am allergic to sulfa.', ['Allergy: I am not allergic to penicillin but I am allergic to sulfa']],
     ['I am not allergic to penicillin.', ['Customer says: I am not allergic to penicillin']],
+    ["I'm not allergic to anything except penicillin.", ["Allergy: I'm not allergic to anything except penicillin"]],
     ['I have no allergies.', ['Customer says: I have no allergies']],
   ])('never lists an allergy as a medicine: %s', (text, expected) => expect(pairs(text, 'pharmacy')).toEqual(expected));
 
@@ -93,24 +114,35 @@ describe('details', () => {
     'Amoxicillin caused a rash', 'I had a bad reaction to amoxicillin', 'My doctor discontinued lisinopril', 'I avoid ibuprofen', 'My son has a fever',
     'I do not have two pills left, I have twenty',
     'Not 20 mg, 10 mg', 'Change from 10 mg to 20 mg', "I don't need an interpreter",
+    'I take .5 mg clonazepam', 'I take 5-10 mg oxycodone', 'I take 2 1/2 mg warfarin', 'I take 2½ mg warfarin', 'I have twenty-two pills left', 'I take ten milligrams of warfarin',
+    "Please don't text me", "I don't want to go to Albany", "I can't come at 2:30", "I don't have two pills left", 'My appointment is not at 2:30, it is at 3:30',
+    'I do not want to get on the bus and go to Boston', 'I do not want to cancel and come at 5', 'I am not going to Albany, I am going to Boston', 'Do not text me, email me',
+    'My name is Ana and I need help',
   ])('quotes instead of taking apart: %s', (text) => expect(pairs(`${text}.`, 'pharmacy')).toEqual([`Customer says: ${text}`]));
 
-  it('takes the time and the place that were not ruled out', () => {
-    expect(pairs('My appointment is not at 2:30, it is at 3:30.')).toContain('Time: 3:30');
-    expect(pairs('My appointment is not at 2:30, it is at 3:30.')).not.toContain('Time: 2:30');
-    expect(pairs('I am not going to Albany, I am going to Boston.', 'transit')).toEqual(['Customer says: I am not going to Albany, I am going to Boston', 'Going to: Boston']);
-  });
+  it.each([
+    ['I take metformin 1,000 mg.', ['Medicine: metformin', 'Dose: 1,000 mg']],
+    ['I use 1,500 units insulin.', ['Dose: 1,500 units', 'Medicine: insulin']],
+    ['I take aspirin and metformin.', ['Medicine: aspirin', 'Medicine: metformin']],
+    ['I have a fever and a cough since yesterday.', ['Symptom: fever', 'Symptom: cough', 'How long: yesterday']],
+    ['I am going to Boston.', ['Going to: Boston']],
+    ['My name is Jos\u00E9 N\u00FA\u00F1ez.', ['Name: Jos\u00E9 N\u00FA\u00F1ez']],
+    ['I was born on 8/10/1990.', ['Date of birth: 8/10/1990']],
+    ['Please email me when it is ready.', ['Contact by: Email']],
+  ])('lists the facts of a sentence it fully understands: %s', (text, expected) => expect(pairs(text)).toEqual(expected));
 
-  it('does not reverse a contact choice, a refusal or a lost report', () => {
-    expect(pairs('Do not text me, email me.', 'pharmacy')).toEqual(['Customer says: Do not text me, email me', 'Contact by: Email']);
-    expect(pairs('I cannot understand without an interpreter.')).toEqual(['Asked for: ASL interpreter']);
+  it('does not reverse a contact choice, a refusal or a request', () => {
+    expect(card('Please don\u2019t text me.', 'pharmacy').checklist.join()).not.toMatch(/text message/);
+    expect(pairs('I cannot understand without an interpreter.')).toEqual(['Customer says: I cannot understand without an interpreter', 'Asked for: ASL interpreter']);
+    expect(card('I do not want to cancel.').intent.id).toBe('general');
     expect(card('I am not lost.', 'transit').intent.id).toBe('general');
     expect(card('I do not have a reaction.', 'pharmacy').intent.id).toBe('general');
     expect(card('My child is missing.', 'transit').intent.id).toBe('lost');
+    expect(card('I have no pills left.', 'pharmacy').intent.id).toBe('refill');
   });
   it('reads name, birth date, pain and platform', () => {
     expect(pairs('My name is Ana Lopez. My date of birth is May 4, 1988. Pain is 7 out of 10.')).toEqual(['Name: Ana Lopez', 'Date of birth: May 4, 1988', 'Pain level: 7 out of 10']);
-    expect(pairs('Is the bus to New York at platform 4?', 'transit')).toEqual(expect.arrayContaining(['Going to: New York', 'Platform or gate: platform 4']));
+    expect(pairs('Is the bus to New York at platform 4?', 'transit')).toEqual(['Customer says: Is the bus to New York at platform 4?']);
   });
   it('stops asking for what was already said', () => {
     expect(card('My name is Ana Lopez and I need a refill of my 20 mg pills. I was born May 4, 1988.', 'pharmacy').ask).toEqual([]);
@@ -143,8 +175,18 @@ it('keeps "Dr. Rivera" in one sentence', () => {
   expect(splitSentences('I see Dr. Rivera. At 2 p.m. Thanks!')).toEqual(['I see Dr. Rivera.', 'At 2 p.m.', 'Thanks!']);
 });
 
-it('marks the medicine and the dose for the signer, not a whole quoted sentence', () => {
-  expect(criticalWords('I cannot take ibuprofen 200 mg.', 'pharmacy')).toEqual(['ibuprofen', '200 mg']);
+it.each([
+  ['I cannot take ibuprofen 200 mg.', ['cannot', 'ibuprofen', '200 mg']],
+  ['I need 30 pills.', ['30']],
+  ["I didn't take it.", ["didn't"]],
+  ['I can\u2019t take 1,000 mg.', ["can't", '1,000 mg']],
+  ['I know my name is Ana Lopez.', []],
+  ['My name is Ana Lopez.', ['Ana Lopez']],
+  ['I have twenty-two pills left.', ['twenty', 'two']],
+])('marks what the signer should check twice: %s', (text, expected) => {
+  const parts = criticalParts(text);
+  expect(parts.filter((_, index) => index % 2)).toEqual(expected);
+  expect(parts.join('')).toBe(text.replace('\u2019', "'"));
 });
 
 describe('checkReply', () => {

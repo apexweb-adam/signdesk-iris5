@@ -68,6 +68,19 @@ test('every scenario and card works', async ({ page }, info) => {
   await check(page);
 });
 
+test('a rejected translation is erased when nobody stays', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await page.getByRole('button', { name: /Check in with a symptom/ }).click();
+  await page.getByRole('button', { name: 'No, sign again' }).click();
+  await page.getByRole('button', { name: 'API inspector' }).click();
+  await expect(page.getByText('/v1/sign/translations').first()).toBeVisible();
+  await page.clock.fastForward('05:30');
+  await expect(page.getByText('This visit will be erased in')).toBeVisible();
+  await page.clock.fastForward('01:00');
+  await expect(page.getByText('No calls yet.')).toBeVisible();
+});
+
 test('demo mode never invents a translation for a camera clip', async ({ page }, info) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Use the camera' }).click();

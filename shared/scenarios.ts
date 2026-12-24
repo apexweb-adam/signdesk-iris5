@@ -56,7 +56,8 @@ export const SCENARIOS: Scenario[] = [
     place: 'transit',
     title: 'Missed the announcement',
     sentences: [
-      'My train to Albany was canceled and I did not hear the announcement.',
+      'My train to Albany was canceled.',
+      'I did not hear the announcement.',
       'My mother is in the hospital there.',
       'I need to arrive tonight.',
       'Which platform do I go to now?',
