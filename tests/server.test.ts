@@ -120,6 +120,12 @@ describe('proxy', () => {
     expect(await codeOf(await create(linked))).toBe('invalid_parameter');
     const long = await fetch(`${base}/api/v1/sign/generations`, { method: 'POST', body: JSON.stringify({ model: 'slg.3.md', input: { text: 'A'.repeat(1001) } }) });
     expect(long.status).toBe(400);
+    for (const input of [{ segments: [{ text: 'A'.repeat(50_000) }] }, { file_id: 'file_1' }, { text: 'Hi', file_id: 'file_1' }, {}]) {
+      const response = await fetch(`${base}/api/v1/sign/generations`, { method: 'POST', body: JSON.stringify({ model: 'slg.3.md', input }) });
+      expect(await codeOf(response)).toBe('invalid_parameter');
+    }
+    expect(await codeOf(await create({ model: 'iris.5.glance', input: { file_id: 'file_1' } }))).toBe('invalid_parameter');
+    expect(await codeOf(await create({ model: 'iris.5.glance', input: { data: 'AAAA', mime_type: 'video/mp4' }, metadata: { a: 'b' } }))).toBe('invalid_parameter');
     expect(api.calls).toHaveLength(0);
     expect((await create(linked, { 'x-signspeak-key': TEST_KEY })).status).toBe(202);
   });

@@ -60,6 +60,16 @@ describe('danger words', () => {
     'I need a checkup.', 'I am pregnant.', 'My son lost his ticket.',
   ])('does not flag: %s', (text) => expect(level(text)).toBe('routine'));
 
+  it.each([
+    'I did not have chest pain yesterday, today I do.', 'I never had chest pain, now I do.', 'I have never had a seizure, I am having one now.',
+    "I didn't have chest pain yesterday but now I do.", "I didn't have chest pain today until an hour ago.", 'I do not have chest pain, wait yes I do.',
+    'I had no chest pain yesterday.', 'I never had chest pain. Now I do.', 'I do not have chest pain. Wait, yes.', "No can't breathe.",
+    'I am not bleeding heavily, I am pregnant.', 'I am pregnant. I am bleeding.', "He isn't breathing.", 'My arm is not moving.',
+  ])('one word beyond a plain denial keeps the alert: %s', (text) => expect(level(text)).toBe('emergency'));
+
+  it.each(['I have no insulin left.', 'I do not have any pills left.', 'I do not have two pills left, I have none.'])(
+    'never talks down a low supply: %s', (text) => expect(level(text, 'pharmacy')).toBe('urgent'));
+
   it('shows a denial to staff word for word', () => {
     expect(pairs('I do not have chest pain or trouble breathing.')).toEqual(['Customer says: I do not have chest pain or trouble breathing']);
   });
@@ -80,8 +90,16 @@ describe('details', () => {
 
   it.each([
     'I do not take warfarin', 'I cannot take ibuprofen', 'I stopped taking lisinopril', "I can't live without insulin", 'Penicillin gives me a rash',
+    'Amoxicillin caused a rash', 'I had a bad reaction to amoxicillin', 'My doctor discontinued lisinopril', 'I avoid ibuprofen', 'My son has a fever',
+    'I do not have two pills left, I have twenty',
     'Not 20 mg, 10 mg', 'Change from 10 mg to 20 mg', "I don't need an interpreter",
   ])('quotes instead of taking apart: %s', (text) => expect(pairs(`${text}.`, 'pharmacy')).toEqual([`Customer says: ${text}`]));
+
+  it('takes the time and the place that were not ruled out', () => {
+    expect(pairs('My appointment is not at 2:30, it is at 3:30.')).toContain('Time: 3:30');
+    expect(pairs('My appointment is not at 2:30, it is at 3:30.')).not.toContain('Time: 2:30');
+    expect(pairs('I am not going to Albany, I am going to Boston.', 'transit')).toEqual(['Customer says: I am not going to Albany, I am going to Boston', 'Going to: Boston']);
+  });
 
   it('does not reverse a contact choice, a refusal or a lost report', () => {
     expect(pairs('Do not text me, email me.', 'pharmacy')).toEqual(['Customer says: Do not text me, email me', 'Contact by: Email']);
@@ -112,10 +130,11 @@ describe('details', () => {
     }
   });
   it.each(['', '   ', '....', '((((', 'a'.repeat(20_000), 'no '.repeat(4000),
+    `no ${'chest pain or '.repeat(1000)}chest pain`, 'pregnant '.repeat(15_000), 'bleeding '.repeat(15_000), 'take '.repeat(15_000), 'not at 2 '.repeat(15_000),
     `no ${'a or an or any or '.repeat(200)}chest pain`, `no ${'fever or '.repeat(500)}chest pain`, 'trouble '.repeat(3000), 'pregnant '.repeat(3000), `I am allergic to ${'penicillin, '.repeat(500)}but no`,
   ])('survives odd input %#', (text) => {
     const started = performance.now();
-    expect(() => card(text)).not.toThrow();
+    expect(() => [card(text), card(text, 'pharmacy')]).not.toThrow();
     expect(performance.now() - started).toBeLessThan(2000);
   });
 });

@@ -61,38 +61,49 @@ class HttpError extends Error {
   }
 }
 
-async function readBody(req: IncomingMessage): Promise<Buffer> {
+async function readBody(req: IncomingMessage, max: number): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req as AsyncIterable<Buffer>) {
     size += chunk.length;
-    if (size > MAX_BODY) throw new HttpError(413, 'payload_too_large', 'The clip is over 50 MB. Record a shorter one.');
+    if (size > max) throw new HttpError(413, 'payload_too_large', 'This is too large. Record a shorter clip.');
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
 }
 
 const MAX_TEXT = 1000;
-type Create = { model?: unknown; input?: { url?: unknown; text?: unknown } } | null;
+const MAX_SMALL_BODY = 64 * 1024;
+const isShort = (value: unknown, max: number) => value === undefined || (typeof value === 'string' && value.length <= max);
+const hasOnly = (value: object, names: string[]) => Object.keys(value).every((name) => names.includes(name));
 
 /**
- * Keeps a shared server key from being used for anything but this app: its two
- * model families, short replies, and no video links except the avatar clips
- * Sign-Speak itself just returned through this server.
+ * Forwards this app's models only. On the shared server key it also accepts only
+ * the exact requests SignDesk makes: an uploaded clip, an avatar clip Sign-Speak
+ * just returned through this server, or one short reply to sign. Every other
+ * field of the API is refused, so a new one cannot be used to spend the key.
  */
 function checkCreate(path: string, body: Buffer, shared: boolean, madeHere: Set<string>): void {
-  let json: Create;
+  let json: Record<string, unknown> | null;
   try {
-    json = JSON.parse(body.toString('utf8')) as Create;
+    json = JSON.parse(body.toString('utf8')) as Record<string, unknown> | null;
   } catch {
     throw new HttpError(400, 'invalid_parameter', 'The body is not valid JSON.');
   }
-  const allowed = path === '/feedback' || (path === '/sign/translations' ? isIrisModel(json?.model) : json?.model === AVATAR_MODEL);
-  if (!allowed) throw new HttpError(400, 'invalid_model', 'SignDesk only sends iris.5.* and avatar jobs.');
-  if (!shared || path === '/feedback') return;
-  const { url, text } = json?.input ?? {};
-  if (url !== undefined && !madeHere.has(String(url))) throw new HttpError(400, 'invalid_parameter', 'Upload the clip instead of linking to it.');
-  if (text !== undefined && String(text).length > MAX_TEXT) throw new HttpError(400, 'invalid_parameter', 'This reply is too long to sign.');
+  if (path === '/feedback') return;
+  const translating = path === '/sign/translations';
+  if (!json || !(translating ? isIrisModel(json.model) : json.model === AVATAR_MODEL)) {
+    throw new HttpError(400, 'invalid_model', 'SignDesk only sends iris.5.* and avatar jobs.');
+  }
+  if (!shared) return;
+  const input = (json.input && typeof json.input === 'object' ? json.input : {}) as Record<string, unknown>;
+  const ours = translating
+    ? hasOnly(json, ['model', 'input', 'hint', 'response_format']) && isShort(json.hint, MAX_TEXT) && isShort(json.response_format, 20) &&
+      (typeof input.url === 'string'
+        ? hasOnly(input, ['url']) && madeHere.has(input.url)
+        : hasOnly(input, ['data', 'mime_type']) && typeof input.data === 'string' && isShort(input.mime_type, 40))
+    : hasOnly(json, ['model', 'input']) && hasOnly(input, ['text']) && typeof input.text === 'string' && input.text.length <= MAX_TEXT;
+  if (!ours) throw new HttpError(400, 'invalid_parameter', 'This server only takes uploaded clips and short replies.');
 }
 
 export function createApp(options: AppOptions = {}) {
@@ -136,7 +147,7 @@ export function createApp(options: AppOptions = {}) {
     limit(route.creates ? 'create' : 'read', req.socket.remoteAddress ?? 'unknown');
 
     // Only creates carry a body. Anything sent with a cancel is left unread.
-    const body = route.creates ? await readBody(req) : undefined;
+    const body = route.creates ? await readBody(req, path === '/sign/translations' ? MAX_BODY : MAX_SMALL_BODY) : undefined;
     if (body) checkCreate(path, body, !own, madeHere);
 
     const idempotencyKey = req.headers['idempotency-key'];

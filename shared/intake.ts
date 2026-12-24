@@ -2,11 +2,10 @@
  * Turns the signer's approved English into a card staff can act on.
  *
  * Rules only, no model: the same words always give the same card, and every line
- * points at the sentence it came from. Two choices keep a rule from changing what
- * the customer said:
- *   - A danger word raises an alert unless the sentence plainly denies it.
- *   - A sentence with a "not", a "stopped" or an allergy is quoted whole, never
- *     taken apart.
+ * points at the sentence it came from. Nothing passes by default:
+ *   - A danger word raises an alert unless the whole sentence is a plain denial.
+ *   - A medicine, dose or symptom becomes a fact only when every word around it
+ *     is understood. Otherwise the customer's sentence is quoted.
  */
 import type { Place } from './scenarios.ts';
 
@@ -36,21 +35,23 @@ export interface Intake {
 
 const EMERGENCY: [RegExp, string][] = [
   [/\bchest\b[^.,;!?]{0,40}?\b(?:pains?|pressure|tight(?:ness)?|hurts?|hurting|aches?|squeez\w*|burn\w*)\b|\b(?:pains?|pressure|tight(?:ness)?|hurts?)\b[^.,;!?]{0,20}?\bchest\b/i, 'chest pain or tightness'],
-  [/\b(?:can ?not|can't|cant|unable|not able|trouble|difficult\w*|hard|struggl\w*|problems?|short\w*|stopped)\b[^.,;!?]{0,25}?\bbreath\w*|\bbreath\w*\b[^.,;!?]{0,12}?\b(?:hard|difficult|trouble|problems?|short|stopped)\b|\bnot breathing\b|\bchoking\b/i, 'trouble breathing'],
+  [/\b(?:can ?not|can't|cant|unable|not able|trouble|difficult\w*|hard|struggl\w*|problems?|short\w*|stopped)\b[^.,;!?]{0,25}?\bbreath\w*|\bbreath\w*\b[^.,;!?]{0,12}?\b(?:hard|difficult|trouble|problems?|short|stopped)\b|(?:\bnot|n't) breathing\b|\bnot think (?:I|he|she) can breathe\b|\bchoking\b/i, 'trouble breathing'],
   [/\b(?:throat|tongue|face|lips?|mouth)\b(?:\s+\w+){0,2}\s+(?:closing|swelling|swollen)\b|\b(?:swelling|swollen)\b(?:\s+\w+){0,2}\s+(?:throat|tongue|face|lips?|mouth)\b|\banaphyla\w*/i, 'swelling of the face or throat'],
   [/\b(?:overdose|overdosed|took too many)\b/i, 'possible overdose'],
-  [/\b(?:stroke|seizure|heart attack|unconscious|passed out|fainted)\b/i, 'medical emergency'],
+  [/\b(?:stroke|seizure|heart attack|unconscious|pass(?:ed|ing)? out|fainted)\b/i, 'medical emergency'],
   [/\bbleeding (?:a lot|badly|heavily)\b|\b(?:heavy|severe) bleeding\b/i, 'heavy bleeding'],
-  [/\bpregnan\w*\b.*\bbleed\w*|\bbleed\w*\b.*\bpregnan\w*/i, 'bleeding in pregnancy'],
-  [/\b(?:face|arm|leg|side)\b(?:\s+\w+){0,3}\s+(?:numb|droop\w*|paraly[sz]ed)\b|\bnumb(?:ness)? (?:in|on) (?:my|one|the)\b|\b(?:can ?not|can't|cant) (?:move|feel) (?:my|one)\b|\bslurred\b/i, 'possible stroke signs'],
+  [/\b(?:face|arm|leg|side)\b(?:\s+\w+){0,3}\s+(?:numb|droop\w*|paraly[sz]ed)\b|\bnumb(?:ness)? (?:in|on) (?:my|one|the)\b|\b(?:face|arm|leg|side)\b (?:is not|isn't|will not|won't|does not|doesn't) (?:moving|move|working|work)\b|\b(?:can ?not|can't|cant) (?:move|feel) (?:my|one)\b|\bslurred\b/i, 'possible stroke signs'],
   [/\blost my (?:child|kids?|son|daughter|baby)\b|\b(?:child|kids?|son|daughter|baby|boy|girl|wife|husband|mother|father|mom|dad)\b (?:is|are|has gone|have gone|went) (?:missing|lost)\b|\b(?:can ?not|can't|cant) find my (?:child|kids?|son|daughter|baby|wife|husband|mother|father|mom|dad)\b(?!'s)/i, 'a person is missing'],
   [/\b(?:kill|hurt) myself\b|\bsuicid\w*/i, 'risk of self-harm'],
   [/\b(?:call 911|ambulance|emergency)\b/i, 'asked for emergency help'],
   [/\b(?:attacked|being followed|has a (?:gun|knife))\b/i, 'personal danger'],
 ];
 
+const BLEEDING: [RegExp, string] = [/\bbleed\w*/i, 'bleeding in pregnancy'];
+
+const LOW_SUPPLY: [RegExp, string] = [/\b(?:no|zero|one|two|three|[0-3]) (?:\w+ )?(?:pills?|tablets?|doses?)(?: left)?\b|\b(?:ran|run|running) out\b|\blast (?:pill|dose)\b|(?:\bno|(?:\bnot|n't) have(?: any| enough| more| my)?) (?:\w+ )?(?:pills?|tablets?|doses?|insulin|medicines?|medications?)\b(?! allerg)/i, 'medicine is about to run out'];
+
 const URGENT: [RegExp, string][] = [
-  [/\b(?:no|zero|one|two|three|[0-3]) (?:\w+ )?(?:pills?|tablets?|doses?)(?: left)?\b|\b(?:ran|run|running) out\b|\blast (?:pill|dose)\b/i, 'medicine is about to run out'],
   [/\b(?:in|at|to) the (?:hospital|emergency room|ER)\b/i, 'someone is in the hospital'],
   [/\b(?:getting|got) worse\b|\bsevere\b|\bhigh fever\b/i, 'symptom is severe or getting worse'],
   [/\b(?:rash|hives|side effects?|(?:bad|allergic) reaction)\b/i, 'possible reaction'],
@@ -64,36 +65,49 @@ const MEDICINE = new RegExp(`\\b(?:${MEDICINES.join('|')})\\b`, 'gi');
 const DOSES = /\b\d+(?:\.\d+)?\s*(?:mg|milligrams?|mcg|micrograms?|ml|milliliters?|units?)\b/gi;
 const SYMPTOMS =
   /\b(?:fever|cough|rash|hives|dizz(?:y|iness)|nausea|vomiting|headache|migraine|sore throat|diarrhea|swelling|(?:stomach|back|ear|tooth|knee|neck|shoulder) ?(?:pain|ache))\b/gi;
-const KNOWN = [...EMERGENCY.map(([pattern]) => new RegExp(pattern.source, 'gi')), SYMPTOMS];
-/** A plain denial is short. A longer list keeps its alert. */
-const MAX_LISTED = 8;
 const NUMBER = '(?:\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)';
+const SUPPLY = new RegExp(`\\b((?:no|zero|${NUMBER}) (?:more )?(?:pills?|tablets?|doses?) left)\\b`, 'i');
 
-const NEGATION = /\b(?:no|not|none|never|without|cannot|stop(?:ped|ping)?|quit|used to|instead|off|wrong|gives?|gave|makes?|made)\b|n't\b|\b(?:dont|cant|wont|didnt|doesnt)\b/i;
+const NEGATION = /\b(?:no|not|none|never|without|cannot|unable|stop(?:ped|ping)?|quit|used to|instead|wrong)\b|n't\b|\b(?:dont|cant|wont|didnt|doesnt)\b/i;
+
+const DENIAL_START =
+  /^(?:(?:and|also|so|well)\s+)?(?:(?:I|we|he|she|it|there|my \w+)(?:'m|'re|'s)?\s+)?(?:(?:do|does|did|have|has|had|am|is|are|was|were)(?:\s+not|n't)|dont|didnt|doesnt|(?:(?:have|has|had|am|is|are)\s+)?(?:no|never|not))\s+/i;
+const DENIAL_END = /(?:\s+(?:today|right now|now|at all))?\s*[.!]*$/i;
+const FILLER = /\b(?:have|has|had|having|feel|feeling|been|any|an?|the)\b/gi;
+const DENIABLE = [...EMERGENCY, ...URGENT, BLEEDING].map(([pattern]) => new RegExp(pattern.source, 'gi')).concat(SYMPTOMS);
+/** "Now I do.", "Wait, yes.", "But it is now." after a denial takes it back. */
+const TAKEN_BACK = /^(?:\W*\b(?:but|and|now|today|yes|wait|actually|sorry|then|again|just|it|I|he|she|do|does|did|am|is|have|has|started)\b)+\W*$/i;
 
 /**
- * True only for a plain denial: "I do not have chest pain", "No fever or cough".
- * Anything else that holds a danger word ("I can't walk without chest pain",
- * "No relief from chest pain") is treated as danger.
+ * True only when the whole sentence is a plain denial of things on our lists:
+ * "I do not have chest pain", "No fever or cough today". One word more, such as
+ * "yesterday", "until", "relief from" or a second clause, and the alert stays.
  */
-const DENIAL_START =
-  /^(?:(?:and|also|so|well)\s+)?(?:(?:I|we|he|she|it|there|my \w+)(?:'m|'re|'s)?\s+)?(?:(?:do|does|did|have|has|had|am|is|are|was|were)(?:\s+not|n't)|dont|didnt|doesnt|(?:(?:have|has|had|am|is|are)\s+)?(?:no|never|not))(?:\s+|$)/i;
-const FILLER = /\b(?:have|has|had|having|feel|feeling|been|any|an?|the)\b/gi;
-const DENIAL_AFTER = /^\s*(?:$|[.,;!?]|(?:or|now|today|yesterday|anymore|at all|but|right now)\b)/i;
-
-function isDenied(sentence: string, index: number, length: number): boolean {
-  const before = (sentence.slice(0, index).split(/[,;:]|\bbut\b/i).at(-1) ?? '').trimStart();
-  const start = DENIAL_START.exec(before);
-  if (!start || !DENIAL_AFTER.test(sentence.slice(index + length))) return false;
-  // "no fever or cough or" + the match: everything listed before it must be a known symptom.
-  const listed = before.slice(start[0].length).split(/\bor\b/i);
-  if (listed.length > MAX_LISTED) return false;
-  const last = listed.pop() ?? '';
-  const only = (text: string, known: RegExp[]) => known.reduce((rest, pattern) => rest.replace(pattern, ''), text).replace(FILLER, '').trim() === '';
-  return only(last, []) && listed.every((item) => item.trim() !== '' && only(item, KNOWN));
+function isPlainDenial(sentence: string, next = ''): boolean {
+  if (sentence.length > 200 || TAKEN_BACK.test(next)) return false;
+  const start = DENIAL_START.exec(sentence);
+  if (!start) return false;
+  const denied = sentence.slice(start[0].length).replace(DENIAL_END, '').split(/\bor\b/i);
+  return denied.every((item) => {
+    if (!item.trim() || NEGATION.test(item)) return false;
+    const rest = DENIABLE.reduce((left, pattern) => left.replace(pattern, ''), item);
+    return rest !== item && rest.replace(FILLER, '').trim() === '';
+  });
 }
 
+/** Every word the card rules understand around a medicine, dose or symptom. Any other word means: quote the sentence. */
+const UNDERSTOOD = new RegExp(`\\b(?:I|I'm|we|my|the|and|also|still|please|hi|hello|to|am|is|on|take|taking|need|want|refill|pick|up|get|use|using|have|feel|feeling|of|for|some|more|only|just|about|daily|once|twice|times|per|every|each|hours?|days?|weeks?|months?|morning|night|since|yesterday|last|now|bad|high|really|very|pills?|tablets?|doses?|left|prescription|medicine|medication|${NUMBER})\\b`, 'gi');
+const isUnderstood = (sentence: string) =>
+  !/[?]/.test(sentence) && !/[a-z0-9]/i.test([MEDICINE, DOSES, SYMPTOMS, UNDERSTOOD].reduce((left, pattern) => left.replace(pattern, ' '), sentence));
+
+/** Beyond this a sentence is shown in full, scanned for danger, and not taken apart. */
+const MAX_SENTENCE = 1000;
+
+const CLAUSE = /[,;]|\b(?:and|but)\b/i;
 const quote = (sentence: string) => sentence.replace(/[.!]+$/, '');
+
+/** "I am not" lost, "I do not have a" reaction: not what the customer came for. */
+const JUST_NEGATED = /(?:\b(?:not|no|never)|n't)\s+(?:have\s+|had\s+|having\s+)?(?:an?\s+|any\s+)?$/i;
 
 /** An allergy is shortened only when the sentence says nothing else. */
 const ONLY_ALLERGY = /^(?:(?:and|also)\s+)?I(?:'m| am)(?: also| very| severely)* allergic to ((?:(?!\b(?:I|but|not|no|except|also|take|took|need)\b)[^;.!?])+)[.!]?$/i;
@@ -117,7 +131,7 @@ const INTENTS: Record<Place, Intent[]> = {
     { id: 'refill', label: 'Prescription refill', match: /\b(?:refill|running out|ran out|pills? left|more (?:pills|medicine|medication)|(?:no|zero) (?:more )?pills)\b/i, ask: [NAME, DOB, ['How many milligrams is it?', DOSES]], checklist: ['Find the prescription and refills left', 'Show the pickup time in writing'] },
     { id: 'pickup', label: 'Prescription pickup', match: /\b(?:pick ?up|picking up|ready)\b/i, ask: [NAME, DOB], checklist: ['Find the order', 'Show the price in writing'] },
     { id: 'cost', label: 'Cost or insurance', match: /\b(?:cost|price|insurance|copay|expensive|pay)\b/i, ask: [['Can you show me your insurance card?', /\binsurance card\b/i]], checklist: ['Show the price in writing', 'Check for a cheaper generic'] },
-    { id: 'medicine-question', label: 'Question about a medicine', match: /\b(?:how (?:many|often|much)|take (?:it|this)|safe|(?:take|mix)\b.*\btogether|with food)\b/i, ask: [['Which medicine is it?', MEDICINE]], checklist: ['Get the pharmacist', 'Write the instructions down'] },
+    { id: 'medicine-question', label: 'Question about a medicine', match: /\b(?:how (?:many|often|much)|take (?:it|this)|safe|(?:take|mix)\b.{0,80}?\btogether|with food)\b/i, ask: [['Which medicine is it?', MEDICINE]], checklist: ['Get the pharmacist', 'Write the instructions down'] },
   ],
   clinic: [
     { id: 'check-in', label: 'Check in for an appointment', match: /\b(?:appointment|check(?:ing)? in|here to see)\b/i, ask: [NAME, DOB], checklist: ['Find the appointment', 'Agree how to get their attention: do not call out the name'] },
@@ -166,44 +180,46 @@ export function buildIntake(text: string, place: Place, answers: { question: str
   };
 
   let urgency: Intake['urgency'] = { level: 'routine', reason: 'No danger words found. Please read the message.', from: null };
-  const scan = (rules: [RegExp, string][], level: Urgency) => {
+  const denials = sentences.map((sentence, index) => isPlainDenial(sentence, sentences[index + 1]));
+  const scan = (rules: [RegExp, string][], level: Urgency, deniable = true) => {
     sentences.forEach((sentence, from) => {
       for (const [pattern, reason] of rules) {
-        // Every occurrence counts: "no chest pain yesterday, chest pain now" must flag.
-        for (const match of sentence.matchAll(new RegExp(pattern.source, 'gi'))) {
-          if (isDenied(sentence, match.index, match[0].length)) add('Customer says', quote(sentence), from);
-          else if (urgency.level === 'routine') urgency = { level, reason, from };
-        }
+        if (!pattern.test(sentence)) continue;
+        if (deniable && denials[from]) add('Customer says', quote(sentence), from);
+        else if (urgency.level === 'routine') urgency = { level, reason, from };
       }
     });
   };
-  scan(EMERGENCY, 'emergency');
+  scan(/\bpregnan/i.test(text) ? [...EMERGENCY, BLEEDING] : EMERGENCY, 'emergency');
+  scan([LOW_SUPPLY], 'urgent', false);
   scan(URGENT, 'urgent');
 
   sentences.forEach((sentence, from) => {
+    /** Takes the first match whose own clause has no "not" in it. A negated one is quoted. */
     const grab = (label: string, pattern: RegExp, critical = true) => {
-      const match = pattern.exec(sentence);
-      if (match) add(label, (match[1] ?? match[0]).trim(), from, critical);
+      for (const match of sentence.matchAll(new RegExp(pattern.source, pattern.ignoreCase ? 'gi' : 'g'))) {
+        const end = match.index + match[0].length;
+        const before = sentence.slice(0, match.index).split(CLAUSE).at(-1) ?? '';
+        const after = sentence.slice(end).split(CLAUSE)[0] ?? '';
+        if (!NEGATION.test(before + ' ' + after)) return add(label, (match[1] ?? match[0]).trim(), from, critical);
+        add('Customer says', quote(sentence), from);
+      }
     };
 
-    const supply = new RegExp(`\\b((?:no|zero|${NUMBER}) (?:more )?(?:pills?|tablets?|doses?) left)\\b`, 'i');
     if (/\ballerg/i.test(sentence)) {
       const only = ONLY_ALLERGY.exec(sentence)?.[1];
       if (NO_ALLERGY.test(sentence)) add('Customer says', quote(sentence), from);
       else add('Allergy', only?.trim() ?? quote(sentence), from);
     } else {
-      const medicines = [...sentence.matchAll(MEDICINE)].map(([word]) => word);
-      const doses = [...sentence.matchAll(DOSES)].map(([dose]) => dose);
-      const symptoms = [...sentence.matchAll(SYMPTOMS)].map(([word]) => word);
-      const unclear = NEGATION.test(sentence.replace(supply, '')) || doses.length > 1;
-      if (unclear && medicines.length + doses.length + symptoms.length > 0) add('Customer says', quote(sentence), from);
-      if (!unclear) {
-        for (const word of medicines) add('Medicine', word, from);
-        for (const word of symptoms) add('Symptom', word, from);
-        for (const dose of doses) add('Dose', dose, from);
-      }
+      if (sentence.length > MAX_SENTENCE) return;
+      const facts = ([['Medicine', MEDICINE], ['Symptom', SYMPTOMS], ['Dose', DOSES]] as const)
+        .flatMap(([label, pattern]) => [...sentence.matchAll(pattern)].map(([word]) => ({ label, word })));
+      const clear = isUnderstood(sentence) && facts.filter((fact) => fact.label === 'Dose').length <= 1;
+      if (facts.length > 0 && !clear) add('Customer says', quote(sentence), from);
+      if (clear) for (const { label, word } of facts) add(label, word, from);
     }
-    grab('Supply left', supply);
+    if (sentence.length > MAX_SENTENCE) return;
+    grab('Supply left', SUPPLY);
     grab('Name', /\b[Mm]y name is ([A-Z][\w'-]*(?: [A-Z][\w'-]*)*)/);
     grab('Date of birth', /\b(?:born(?: on)?|birthday is|date of birth is)\s+([a-z]+ \d{1,2}(?:,? \d{4})?|\d{1,4}[/-]\d{1,2}[/-]\d{1,4})/i);
     grab('Appointment with', /\b(Dr\.? [A-Z][\w'-]+)/);
@@ -231,8 +247,9 @@ export function buildIntake(text: string, place: Place, answers: { question: str
     }
   }
 
-  const intent = INTENTS[place].find((rule) => sentences.some((sentence) =>
-    [...sentence.matchAll(new RegExp(rule.match.source, 'gi'))].some((match) => !isDenied(sentence, match.index, match[0].length)))) ?? GENERAL;
+  const asked = (rule: Intent, sentence: string) =>
+    [...sentence.matchAll(new RegExp(rule.match.source, 'gi'))].some((match) => !JUST_NEGATED.test(sentence.slice(Math.max(0, match.index - 40), match.index)));
+  const intent = INTENTS[place].find((rule) => sentences.some((sentence) => asked(rule, sentence))) ?? GENERAL;
   const checklist = [...intent.checklist];
   const has = (label: string) => details.find((detail) => detail.label === label);
   for (const detail of details) if (detail.label === 'Allergy') checklist.unshift(`Check the allergy: ${detail.value}`);
