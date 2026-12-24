@@ -1,3 +1,4 @@
+import { URGENCY_LABEL } from '../../shared/intake.ts';
 import type { Place } from '../../shared/scenarios.ts';
 import { intakeOf, ORIGIN_LABEL, type Entry } from '../session.ts';
 
@@ -11,7 +12,7 @@ export function Transcript({ entries, place }: { entries: Entry[]; place: Place 
       {intake && (
         <section>
           <h2>{intake.intent.label}</h2>
-          <p>Urgency: {intake.urgency.level} ({intake.urgency.reason}).</p>
+          <p>{URGENCY_LABEL[intake.urgency.level]}: {intake.urgency.reason}</p>
           <ul>{intake.details.map((d) => <li key={d.label + d.value}>{d.label}: {d.value}</li>)}</ul>
         </section>
       )}

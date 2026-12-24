@@ -47,11 +47,13 @@ describe('danger words', () => {
     'I do not know if it is chest pain.', 'It is not just chest pain.', 'No fever but I have trouble breathing.',
     'I had no chest pain yesterday, today I have chest pain.', 'I could not sleep and have chest pain.',
     'No, I have chest pain.', 'The chest pain does not stop.', 'I have not eaten and there is chest pressure.',
+    "I can't walk without chest pain.", 'I am pregnant and bleeding.', "My face is numb and I can't move my arm.",
+    'My child is missing.', 'I lost my son.', "I can't find my daughter.",
   ])('flags: %s', (text) => expect(level(text)).toBe('emergency'));
 
   it.each([
     'I do not have chest pain.', 'No chest pain.', 'I have no trouble breathing.', 'I never had a seizure.', 'I do not have chest pain or trouble breathing.',
-    'I need a checkup.',
+    'I need a checkup.', 'I am pregnant.', 'My son lost his ticket.',
   ])('does not flag: %s', (text) => expect(level(text)).toBe('routine'));
 
   it('shows a denial to staff instead of dropping it', () => {
@@ -64,7 +66,15 @@ describe('details', () => {
     expect(pairs('I take aspirin. I am allergic to penicillin and sulfa.', 'pharmacy')).toEqual(['Medicine: aspirin', 'Allergy: penicillin and sulfa']);
     expect(pairs('I am not allergic to penicillin.', 'pharmacy')).toEqual(['Customer says: no allergy to penicillin']);
     expect(pairs('I have no allergies.', 'pharmacy')).toEqual(['Customer says: no allergies']);
-    expect(pairs('I do not take warfarin.', 'pharmacy')).toEqual(['Customer says: no warfarin']);
+    expect(pairs('I do not take warfarin.', 'pharmacy')).toEqual(['Customer says: I do not take warfarin']);
+    expect(pairs('I stopped taking lisinopril.', 'pharmacy')).toEqual(['Customer says: I stopped taking lisinopril']);
+    expect(pairs('I stopped lisinopril and started metformin.', 'pharmacy')).toEqual(['Customer says: I stopped lisinopril and started metformin', 'Medicine: metformin']);
+  });
+  it('does not reverse a refusal or a denial', () => {
+    expect(pairs("I don't need an interpreter.")).toEqual(['Customer says: no interpreter needed']);
+    expect(pairs('I cannot understand without an interpreter.')).toEqual(['Asked for: ASL interpreter']);
+    expect(card('I am not lost.', 'transit').intent.id).toBe('general');
+    expect(card('My child is missing.', 'transit').intent.id).toBe('lost');
   });
   it('reads name, birth date, pain and platform', () => {
     expect(pairs('My name is Ana Lopez. My date of birth is May 4, 1988. Pain is 7 out of 10.')).toEqual(['Name: Ana Lopez', 'Date of birth: May 4, 1988', 'Pain level: 7 out of 10']);

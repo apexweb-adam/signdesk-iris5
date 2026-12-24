@@ -1,5 +1,5 @@
 import type { Segment, SignTranslation } from '../shared/signspeak.ts';
-import { buildIntake, type Intake } from '../shared/intake.ts';
+import { buildIntake, URGENCY_LABEL, type Intake } from '../shared/intake.ts';
 import { SIGNER_ANSWERS, type Place, type RealClip, type Scenario } from '../shared/scenarios.ts';
 
 export type Clip =
@@ -152,7 +152,7 @@ export function summaryText(entries: Entry[], place: Place): string {
   const lines = ['SignDesk visit summary', new Date(entries[0]?.at ?? Date.now()).toLocaleDateString(), ''];
   const intake = intakeOf(entries, place);
   if (intake) {
-    lines.push(`Request: ${intake.intent.label}. Urgency: ${intake.urgency.level} (${intake.urgency.reason}).`);
+    lines.push(`Request: ${intake.intent.label}. ${URGENCY_LABEL[intake.urgency.level]}: ${intake.urgency.reason}`);
     for (const detail of intake.details) lines.push(`- ${detail.label}: ${detail.value}`);
     lines.push('');
   }

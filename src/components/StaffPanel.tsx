@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { checkReply, type Intake } from '../../shared/intake.ts';
+import { checkReply, URGENCY_LABEL, type Intake } from '../../shared/intake.ts';
 import { PLACES, QUICK_REPLIES } from '../../shared/scenarios.ts';
 import { intakeOf, ORIGIN_LABEL, summaryText, type Session, type SignerEntry } from '../session.ts';
 
-const URGENCY = { emergency: 'Emergency', urgent: 'Urgent', routine: 'Routine' } as const;
 
 interface Props {
   session: Session;
@@ -97,7 +96,7 @@ function IntakeCard({ intake }: { intake: Intake }) {
     <article className={`intake ${intake.urgency.level}`} aria-label="Request card">
       <header>
         <h3>{intake.intent.label}</h3>
-        <p className="urgency"><strong>{URGENCY[intake.urgency.level]}</strong> {intake.urgency.reason}</p>
+        <p className="urgency"><strong>{URGENCY_LABEL[intake.urgency.level]}</strong> {intake.urgency.reason}</p>
       </header>
       {intake.details.length > 0 && (
         <dl>

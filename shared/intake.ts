@@ -8,6 +8,8 @@
 import type { Place } from './scenarios.ts';
 
 export type Urgency = 'emergency' | 'urgent' | 'routine';
+/** A word list can raise an alert. It cannot declare a message safe, so nothing is called "routine" on screen. */
+export const URGENCY_LABEL: Record<Urgency, string> = { emergency: 'Emergency', urgent: 'Urgent', routine: 'No alert' };
 
 export interface Detail {
   label: string;
@@ -36,6 +38,9 @@ const EMERGENCY: [RegExp, string][] = [
   [/\b(?:overdose|overdosed|took too many)\b/i, 'possible overdose'],
   [/\b(?:stroke|seizure|heart attack|unconscious|passed out|fainted|not breathing)\b/i, 'medical emergency'],
   [/\bbleeding (?:a lot|badly|heavily)\b|\b(?:heavy|severe) bleeding\b/i, 'heavy bleeding'],
+  [/\bpregnan\w*\b.*\bbleed\w*|\bbleed\w*\b.*\bpregnan\w*/i, 'bleeding in pregnancy'],
+  [/\b(?:face|arm|leg|side)\b(?:\s+\w+){0,3}\s+(?:numb|droop\w*|paraly[sz]ed)\b|\bnumb(?:ness)? (?:in|on) (?:my|one|the)\b|\b(?:can ?not|can't|cant) (?:move|feel) (?:my|one)\b|\bslurred\b/i, 'possible stroke signs'],
+  [/\blost my (?:child|kids?|son|daughter|baby)\b|\b(?:child|kids?|son|daughter|baby|boy|girl|wife|husband|mother|father|mom|dad)\b (?:is|are|has gone|have gone|went) (?:missing|lost)\b|\b(?:can ?not|can't|cant) find my (?:child|kids?|son|daughter|baby|wife|husband|mother|father|mom|dad)\b/i, 'a person is missing'],
   [/\b(?:kill|hurt) myself\b|\bsuicid\w*/i, 'risk of self-harm'],
   [/\b(?:call 911|ambulance|emergency)\b/i, 'asked for emergency help'],
   [/\b(?:attacked|being followed|has a (?:gun|knife))\b/i, 'personal danger'],
@@ -46,7 +51,7 @@ const URGENT: [RegExp, string][] = [
   [/\b(?:in|at|to) the (?:hospital|emergency room|ER)\b/i, 'someone is in the hospital'],
   [/\b(?:getting|got) worse\b|\bsevere\b|\bhigh fever\b/i, 'symptom is severe or getting worse'],
   [/\b(?:rash|hives|side effects?|(?:bad|allergic) reaction)\b/i, 'possible reaction'],
-  [/\blost my (?:child|son|daughter|medication|medicine)\b/i, 'something important is lost'],
+  [/\blost my (?:medication|medicine|pills|insulin)\b/i, 'medicine is lost'],
   [/\b(?:right now|immediately|urgent(?:ly)?|as soon as possible|asap|tonight)\b/i, 'needed soon'],
 ];
 
@@ -68,8 +73,16 @@ function isDenied(sentence: string, index: number): boolean {
   const denial = /\b(?:no|not|never|without|don't|doesn't|didn't|isn't|haven't|hasn't|dont)\b(?!\s+(?:sure|know|only|just))/gi;
   const last = [...clause.matchAll(denial)].at(-1);
   if (!last) return false;
+  // "I can't walk without chest pain" says there is pain.
+  if (/without/i.test(last[0]) && /\b(?:can ?not|can't|cant|couldn't|not|never|no|hard|unable)\b/i.test(clause.slice(0, last.index))) return false;
   const between = clause.slice(last.index + last[0].length);
   return !/\b(?:I|my|it|he|she|we|they|there|because|and|if|know|sure|stop|sleep)\b/i.test(between) && between.split(/\s+/).length <= 8;
+}
+
+/** "I stopped taking lisinopril", but not "I stopped lisinopril and started metformin". */
+function isStopped(sentence: string, index: number): boolean {
+  const between = /\b(?:stopped|quit|used to|(?:took|taken) (?:me )?off)\b((?:(?!\b(?:stopped|quit|started?|now|but|switched)\b).)*)$/i.exec(sentence.slice(0, index));
+  return between !== null && !/\b(?:I|because)\b/i.test(between[1] ?? '');
 }
 
 export const splitSentences = (text: string): string[] =>
@@ -101,7 +114,7 @@ const INTENTS: Record<Place, Intent[]> = {
   transit: [
     { id: 'disruption', label: 'Canceled, delayed or missed trip', match: /\b(?:cancel\w*|delay\w*|missed|late|announcement)\b/i, ask: [['Can you show me your ticket?', /\bticket\b/i]], checklist: ['Find the next connection', 'Write down the platform and time', 'Warn them in person if it changes: announcements are audio only'] },
     { id: 'directions', label: 'Finding the way', match: /\b(?:where|which (?:platform|track|gate|bus|train)|how do I get)\b/i, ask: [['Where do you want to go?', /\bto [A-Z]/]], checklist: ['Walk them there or draw the way'] },
-    { id: 'lost', label: 'Lost item or person', match: /\b(?:lost|left my|forgot|stolen)\b/i, ask: [['What does it look like?', /\b(?:black|blue|red|green|white|brown|small|big)\b/i]], checklist: ['File a lost report', 'Take a text or email contact, not a phone number to call'] },
+    { id: 'lost', label: 'Lost item or person', match: /\b(?:(?<!\bnot )lost|missing|left my|forgot|stolen)\b/i, ask: [['What does it look like?', /\b(?:black|blue|red|green|white|brown|small|big)\b/i]], checklist: ['File a lost report', 'Take a text or email contact, not a phone number to call'] },
     { id: 'ticket', label: 'Tickets and fares', match: /\b(?:ticket|fare|pass|refund)\b/i, ask: [['Where do you want to go?', /\bto [A-Z]/]], checklist: ['Show the price in writing'] },
   ],
 };
@@ -138,7 +151,7 @@ export function buildIntake(text: string, place: Place, answers: { question: str
     }
   };
 
-  let urgency: Intake['urgency'] = { level: 'routine', reason: 'No urgent words found', from: null };
+  let urgency: Intake['urgency'] = { level: 'routine', reason: 'No danger words found. Please read the message.', from: null };
   const scan = (rules: [RegExp, string][], level: Urgency) => {
     sentences.forEach((sentence, from) => {
       for (const [pattern, reason] of rules) {
@@ -169,7 +182,8 @@ export function buildIntake(text: string, place: Place, answers: { question: str
     const allergyEnd = allergy ? allergy.index + allergy[0].length : -1;
     for (const match of sentence.matchAll(MEDICINE)) {
       if (allergy && match.index >= allergy.index && match.index < allergyEnd) continue;
-      if (isDenied(sentence, match.index)) add('Customer says', `no ${match[0]}`, from);
+      // Quoted, not reworded: "did not get", "do not take" and "stopped" need different action.
+      if (isDenied(sentence, match.index) || isStopped(sentence, match.index)) add('Customer says', sentence.replace(/\.$/, ''), from);
       else add('Medicine', match[0], from);
     }
     for (const match of sentence.matchAll(SYMPTOMS)) {
@@ -186,7 +200,8 @@ export function buildIntake(text: string, place: Place, answers: { question: str
     grab('Pain level', /\b((?:10|\d)(?: out of |\/)10)\b/i);
     grab('Going to', /\b(?:train|bus|ticket|trip|go|going|get) to ([A-Z]\w+(?: [A-Z]\w+)*)/);
     grab('Platform or gate', /\b((?:platform|track|gate) (?:\d+\w?|[A-Z]))\b/);
-    if (/\binterpreter\b/i.test(sentence)) add('Asked for', 'ASL interpreter', from, false);
+    if (/\b(?:do not|don't|dont) (?:need|want) (?:an? |the )?(?:ASL )?interpreter\b|\bno interpreter (?:needed|please)\b/i.test(sentence)) add('Customer says', 'no interpreter needed', from);
+    else if (/\binterpreter\b/i.test(sentence)) add('Asked for', 'ASL interpreter', from, false);
     if (/\btext me\b/i.test(sentence)) add('Contact by', 'Text message', from, false);
     if (/\bemail me\b/i.test(sentence)) add('Contact by', 'Email', from, false);
   });
