@@ -102,7 +102,7 @@ function IntakeCard({ intake }: { intake: Intake }) {
       {intake.details.length > 0 && (
         <dl>
           {intake.details.map((detail) => (
-            <div key={detail.label + detail.value} className={detail.label === 'Says no to' ? 'denied' : ''}>
+            <div key={detail.label + detail.value} className={detail.label === 'Customer says' ? 'denied' : ''}>
               <dt>{detail.label}</dt>
               <dd title={`From: ${intake.sentences[detail.from] ?? ''}`}>{detail.value}</dd>
             </div>

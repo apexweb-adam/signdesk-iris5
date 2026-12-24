@@ -21,7 +21,7 @@ it('shows staff nothing until the signer approves', () => {
 it('keeps the original when the signer fixes a line, and builds the card from the fixed words', () => {
   const state = play(...translated, { type: 'approve', id: 'a', at: 1, text: 'I do not have a fever.' });
   expect(state.entries[0]).toMatchObject({ before: 'I have a fever.', text: 'I do not have a fever.' });
-  expect(intakeOf(state.entries, 'clinic')?.details[0]).toMatchObject({ label: 'Says no to', value: 'fever' });
+  expect(intakeOf(state.entries, 'clinic')?.details[0]).toMatchObject({ label: 'Customer says', value: 'no fever' });
   expect(summaryText(state.entries, 'clinic')).toContain("Before the customer's fix: I have a fever.");
 });
 

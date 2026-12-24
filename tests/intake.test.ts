@@ -26,7 +26,7 @@ describe('bundled scenarios', () => {
     expect(intake.intent.id).toBe('check-in');
     expect(intake.urgency).toMatchObject({ level: 'emergency', reason: 'chest pain or tightness', from: 1 });
     const details = intake.details.map((d) => `${d.label}: ${d.value}`);
-    expect(details).toEqual(expect.arrayContaining(['Appointment with: Dr. Rivera', 'Time: 2:30', 'How long: three days', 'Says no to: fever', 'Medicine: metformin', 'Asked for: ASL interpreter']));
+    expect(details).toEqual(expect.arrayContaining(['Appointment with: Dr. Rivera', 'Time: 2:30', 'How long: three days', 'Customer says: no fever', 'Medicine: metformin', 'Asked for: ASL interpreter']));
     expect(intake.checklist[0]).toBe('Get medical or emergency help now');
     expect(intake.checklist[1]).toMatch(/interpreter/);
   });
@@ -55,16 +55,16 @@ describe('danger words', () => {
   ])('does not flag: %s', (text) => expect(level(text)).toBe('routine'));
 
   it('shows a denial to staff instead of dropping it', () => {
-    expect(pairs('I do not have chest pain or trouble breathing.')).toEqual(['Says no to: chest pain', 'Says no to: trouble breathing']);
+    expect(pairs('I do not have chest pain or trouble breathing.')).toEqual(['Customer says: no chest pain', 'Customer says: no trouble breathing']);
   });
 });
 
 describe('details', () => {
   it('keeps an allergy apart from a medicine', () => {
     expect(pairs('I take aspirin. I am allergic to penicillin and sulfa.', 'pharmacy')).toEqual(['Medicine: aspirin', 'Allergy: penicillin and sulfa']);
-    expect(pairs('I am not allergic to penicillin.', 'pharmacy')).toEqual(['Says no to: allergy to penicillin']);
-    expect(pairs('I have no allergies.', 'pharmacy')).toEqual(['Says no to: allergies']);
-    expect(pairs('I do not take warfarin.', 'pharmacy')).toEqual(['Says no to: warfarin']);
+    expect(pairs('I am not allergic to penicillin.', 'pharmacy')).toEqual(['Customer says: no allergy to penicillin']);
+    expect(pairs('I have no allergies.', 'pharmacy')).toEqual(['Customer says: no allergies']);
+    expect(pairs('I do not take warfarin.', 'pharmacy')).toEqual(['Customer says: no warfarin']);
   });
   it('reads name, birth date, pain and platform', () => {
     expect(pairs('My name is Ana Lopez. My date of birth is May 4, 1988. Pain is 7 out of 10.')).toEqual(['Name: Ana Lopez', 'Date of birth: May 4, 1988', 'Pain level: 7 out of 10']);

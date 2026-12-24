@@ -144,7 +144,7 @@ export function buildIntake(text: string, place: Place, answers: { question: str
       for (const [pattern, reason] of rules) {
         // Every occurrence counts: "no chest pain yesterday, chest pain now" must flag.
         for (const match of sentence.matchAll(new RegExp(pattern.source, 'gi'))) {
-          if (isDenied(sentence, match.index)) add('Says no to', match[0], from);
+          if (isDenied(sentence, match.index)) add('Customer says', `no ${match[0]}`, from);
           else if (urgency.level === 'routine') urgency = { level, reason, from };
         }
       }
@@ -162,18 +162,19 @@ export function buildIntake(text: string, place: Place, answers: { question: str
     const allergy = /\ballerg(?:ic to|y to|ies to)\s+([^.,;!?]+)/i.exec(sentence);
     if (allergy?.[1]) {
       const denied = isDenied(sentence, allergy.index);
-      add(denied ? 'Says no to' : 'Allergy', denied ? `allergy to ${allergy[1]}` : allergy[1], from);
+      add(denied ? 'Customer says' : 'Allergy', denied ? `no allergy to ${allergy[1]}` : allergy[1], from);
     } else if (/\b(?:no|any) (?:known )?allergies\b/i.test(sentence)) {
-      add('Says no to', 'allergies', from);
+      add('Customer says', 'no allergies', from);
     }
     const allergyEnd = allergy ? allergy.index + allergy[0].length : -1;
     for (const match of sentence.matchAll(MEDICINE)) {
       if (allergy && match.index >= allergy.index && match.index < allergyEnd) continue;
-      if (isDenied(sentence, match.index)) add('Says no to', match[0], from);
+      if (isDenied(sentence, match.index)) add('Customer says', `no ${match[0]}`, from);
       else add('Medicine', match[0], from);
     }
     for (const match of sentence.matchAll(SYMPTOMS)) {
-      add(isDenied(sentence, match.index) ? 'Says no to' : 'Symptom', match[0], from);
+      if (isDenied(sentence, match.index)) add('Customer says', `no ${match[0]}`, from);
+      else add('Symptom', match[0], from);
     }
     grab('Dose', DOSE);
     grab('Supply left', new RegExp(`\\b((?:no|zero|${NUMBER}) (?:more )?(?:pills?|tablets?|doses?) left)\\b`, 'i'));
