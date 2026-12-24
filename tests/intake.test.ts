@@ -48,7 +48,7 @@ describe('danger words', () => {
     'I had no chest pain yesterday, today I have chest pain.', 'I could not sleep and have chest pain.',
     'No, I have chest pain.', 'The chest pain does not stop.', 'I have not eaten and there is chest pressure.',
     "I can't walk without chest pain.", 'I cannot take a deep breath without chest pain.', 'No relief from chest pain.', 'No relief from fever or chest pain.', 'I do not want to wait or chest pain.', 'Never had this before chest pain.',
-    'Pain in chest.', 'I am not able to breathe.', 'My lips are swelling and I need my EpiPen.', 'No fever chest pain.',
+    'Pain in chest.', 'I am not able to breathe.', 'My lips are swelling and I need my EpiPen.', 'No fever chest pain.', 'I do not have a fever chest pain.', 'No rash chest is tight.', 'No trouble sleeping hard to breathe.',
     'I am pregnant and bleeding.', "My face is numb and I can't move my arm.",
     'My child is missing.', 'I lost my son.', "I can't find my daughter.",
   ])('flags: %s', (text) => expect(level(text)).toBe('emergency'));

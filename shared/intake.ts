@@ -74,7 +74,8 @@ const DENIAL_START =
   /^(?:(?:and|also|so|well)\s+)?(?:(?:I|we|he|she|it|there|my \w+)(?:'m|'re|'s)?\s+)?(?:(?:do|does|did|have|has|had|am|is|are|was|were)(?:\s+not|n't)|dont|didnt|doesnt|(?:(?:have|has|had|am|is|are)\s+)?(?:no|never|not))\s+/i;
 const DENIAL_END = /(?:\s+(?:today|right now|now|at all))?\s*[.!]*$/i;
 const FILLER = /\b(?:have|has|had|having|feel|feeling|been|any|an?|the)\b/gi;
-const DENIABLE = [...EMERGENCY, ...URGENT, BLEEDING].map(([pattern]) => new RegExp(pattern.source, 'gi')).concat(SYMPTOMS);
+/** Each matches one item and nothing beside it, so "no fever chest pain" is not a denial. */
+const DENIABLE = [...EMERGENCY, ...URGENT, BLEEDING, [SYMPTOMS] as const].map(([pattern]) => new RegExp(`^(?:${pattern.source})$`, 'i'));
 /** "Now I do.", "Wait, yes.", "But it is now." after a denial takes it back. */
 const TAKEN_BACK = /^(?:\W*\b(?:but|and|now|today|yes|wait|actually|sorry|then|again|just|it|I|he|she|do|does|did|am|is|have|has|started)\b)+\W*$/i;
 
@@ -89,9 +90,8 @@ function isPlainDenial(sentence: string, next = ''): boolean {
   if (!start) return false;
   const denied = sentence.slice(start[0].length).replace(DENIAL_END, '').split(/\bor\b/i);
   return denied.every((item) => {
-    if (!item.trim() || NEGATION.test(item)) return false;
-    const rest = DENIABLE.reduce((left, pattern) => left.replace(pattern, ''), item);
-    return rest !== item && rest.replace(FILLER, '').trim() === '';
+    const thing = item.replace(FILLER, ' ').trim().replace(/\s+/g, ' ');
+    return thing.split(' ').length <= 4 && !NEGATION.test(thing) && DENIABLE.some((pattern) => pattern.test(thing));
   });
 }
 
