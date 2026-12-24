@@ -1,6 +1,6 @@
 import type { Segment, SignTranslation } from '../shared/signspeak.ts';
 import { buildIntake, type Intake } from '../shared/intake.ts';
-import type { Place, RealClip, Scenario } from '../shared/scenarios.ts';
+import { SIGNER_ANSWERS, type Place, type RealClip, type Scenario } from '../shared/scenarios.ts';
 
 export type Clip =
   | { kind: 'scenario'; scenario: Scenario; url: string }
@@ -27,7 +27,6 @@ export type Entry =
       origin: Origin;
       model: string | null;
       jobId: string | null;
-      intake: Intake | null;
     }
   | { from: 'staff'; id: string; at: number; text: string; clip: string | null; clipState: 'none' | 'making' | 'ready' | 'failed' };
 
@@ -47,7 +46,7 @@ export type Action =
   | { type: 'failed'; code: string; message: string }
   | { type: 'back' }
   | { type: 'approve'; id: string; at: number; text: string }
-  | { type: 'say'; id: string; at: number; text: string; origin: 'typed' | 'card'; intake: boolean }
+  | { type: 'say'; id: string; at: number; text: string; origin: 'typed' | 'card' }
   | { type: 'reply'; id: string; at: number; text: string; clip: string | null; making: boolean }
   | { type: 'clip'; id: string; clip: string | null }
   | { type: 'clear' };
@@ -83,13 +82,12 @@ export function reduce(state: Session, action: Action): Session {
         from: 'signer', id: action.id, at: action.at, text: action.text,
         before: action.text === signed ? null : signed,
         origin: stage.origin, model: stage.result.model, jobId: stage.result.id,
-        intake: buildIntake(action.text, state.place),
       });
     }
     case 'say':
       return withEntry(state, {
         from: 'signer', id: action.id, at: action.at, text: action.text, before: null, origin: action.origin,
-        model: null, jobId: null, intake: action.intake ? buildIntake(action.text, state.place) : null,
+        model: null, jobId: null,
       });
     case 'reply':
       return withEntry(state, {
@@ -119,8 +117,20 @@ export function turnOf({ stage, entries }: Session): 'signer' | 'staff' {
   return entries.at(-1)?.from === 'signer' ? 'staff' : 'signer';
 }
 
-export const latestIntake = (entries: Entry[]): SignerEntry | undefined =>
-  entries.findLast((entry): entry is SignerEntry => entry.from === 'signer' && entry.intake !== null);
+/**
+ * One card for the whole visit. Each approved message adds to it, so a birth
+ * date sent as a reply lands next to the refill it belongs to.
+ */
+export function intakeOf(entries: Entry[], place: Place): Intake | null {
+  const canned = new Set<string>(SIGNER_ANSWERS);
+  const said = entries.filter((entry): entry is SignerEntry => entry.from === 'signer' && !canned.has(entry.text));
+  if (said.length === 0) return null;
+  const answers = entries.flatMap((entry, index) => {
+    const before = entries[index - 1];
+    return entry.from === 'signer' && !canned.has(entry.text) && before?.from === 'staff' ? [{ question: before.text, answer: entry.text }] : [];
+  });
+  return buildIntake(said.map((entry) => entry.text).join('\n'), place, answers);
+}
 
 /** The lines a signer checks: IRIS 5's segments, or the whole text when there are none. */
 export function linesOf(result: SignTranslation): (Partial<Segment> & { text: string })[] {
@@ -138,16 +148,19 @@ export const ORIGIN_LABEL: Record<Origin, string> = {
 const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 /** Plain-text summary for export. Mirrors the printed page. */
-export function summaryText(entries: Entry[]): string {
+export function summaryText(entries: Entry[], place: Place): string {
   const lines = ['SignDesk visit summary', new Date(entries[0]?.at ?? Date.now()).toLocaleDateString(), ''];
+  const intake = intakeOf(entries, place);
+  if (intake) {
+    lines.push(`Request: ${intake.intent.label}. Urgency: ${intake.urgency.level} (${intake.urgency.reason}).`);
+    for (const detail of intake.details) lines.push(`- ${detail.label}: ${detail.value}`);
+    lines.push('');
+  }
   for (const entry of entries) {
     lines.push(`[${time(entry.at)}] ${entry.from === 'signer' ? 'Customer' : 'Staff'}: ${entry.text}`);
     if (entry.from === 'staff') continue;
     lines.push(`  (${ORIGIN_LABEL[entry.origin]}${entry.model ? `, ${entry.model}` : ''}. Approved by the customer.)`);
     if (entry.before) lines.push(`  Before the customer's fix: ${entry.before}`);
-    if (!entry.intake) continue;
-    lines.push(`  Request: ${entry.intake.intent.label}. Urgency: ${entry.intake.urgency.level} (${entry.intake.urgency.reason}).`);
-    for (const detail of entry.intake.details) lines.push(`  - ${detail.label}: ${detail.value}`);
   }
   lines.push('', 'Machine translation can be wrong. It does not replace a qualified ASL interpreter.');
   return lines.join('\n');

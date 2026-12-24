@@ -60,6 +60,15 @@ export function Confirm({ stage, place, onApprove, onBack }: Props) {
           Send my fixes to Sign-Speak, so IRIS learns
         </label>
       )}
+      {stage.clip.kind === 'real' && stage.clip.clip.published && (
+        <p className="note">The signer published this English for the clip: <q>{stage.clip.clip.published}</q></p>
+      )}
+      {stage.clip.kind !== 'scenario' && (
+        <details>
+          <summary>Watch the clip again</summary>
+          <video src={stage.clip.url} controls loop muted playsInline aria-label="The clip that was translated" />
+        </details>
+      )}
       <div className="row">
         <button type="button" className="primary big" disabled={!lines.some((line) => line.trim())} onClick={() => onApprove(lines, share)}>
           Yes, show staff

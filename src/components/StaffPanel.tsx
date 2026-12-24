@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { checkReply } from '../../shared/intake.ts';
+import { checkReply, type Intake } from '../../shared/intake.ts';
 import { PLACES, QUICK_REPLIES } from '../../shared/scenarios.ts';
-import { latestIntake, ORIGIN_LABEL, summaryText, type Session, type SignerEntry } from '../session.ts';
+import { intakeOf, ORIGIN_LABEL, summaryText, type Session, type SignerEntry } from '../session.ts';
 
 const URGENCY = { emergency: 'Emergency', urgent: 'Urgent', routine: 'Routine' } as const;
 
@@ -17,7 +17,7 @@ interface Props {
 
 export function StaffPanel({ session, live, active, signReplies, onSignReplies, onReply, onClear }: Props) {
   const { entries, stage, place } = session;
-  const card = latestIntake(entries);
+  const intake = intakeOf(entries, place);
   const lastSigned = entries.findLast((entry): entry is SignerEntry => entry.from === 'signer');
 
   return (
@@ -51,10 +51,10 @@ export function StaffPanel({ session, live, active, signReplies, onSignReplies, 
         </div>
       )}
 
-      {card?.intake && <IntakeCard key={card.id} intake={card.intake} />}
+      {intake && <IntakeCard intake={intake} />}
       {lastSigned && (
         <Composer
-          key={place} place={place} ask={card?.intake?.ask ?? []} live={live}
+          key={place} place={place} ask={intake?.ask ?? []} live={live}
           signReplies={signReplies} onSignReplies={onSignReplies} onReply={onReply}
         />
       )}
@@ -73,7 +73,7 @@ export function StaffPanel({ session, live, active, signReplies, onSignReplies, 
           </details>
           <div className="row">
             <button type="button" onClick={() => window.print()}>Print summary</button>
-            <button type="button" onClick={() => download(summaryText(entries))}>Save as text</button>
+            <button type="button" onClick={() => download(summaryText(entries, place))}>Save as text</button>
             <a className="button" href="?screen=customer" target="_blank" rel="noreferrer">Open customer screen</a>
             <button type="button" onClick={onClear}>End visit and erase</button>
           </div>
@@ -92,7 +92,7 @@ function download(text: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-function IntakeCard({ intake }: { intake: NonNullable<SignerEntry['intake']> }) {
+function IntakeCard({ intake }: { intake: Intake }) {
   return (
     <article className={`intake ${intake.urgency.level}`} aria-label="Request card">
       <header>

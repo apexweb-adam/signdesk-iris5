@@ -36,10 +36,10 @@ export function SecondScreen() {
       {reply?.from === 'staff' ? (
         <div key={reply.id} className="reply-card pulse">
           {reply.clip && <video src={reply.clip} autoPlay loop muted playsInline aria-label="The reply in ASL" />}
-          <p className="giant">{reply.text}</p>
+          <h1 className="giant">{reply.text}</h1>
         </div>
       ) : (
-        <p className="giant">Welcome. You can sign here.</p>
+        <h1 className="giant">Welcome. You can sign here.</h1>
       )}
     </main>
   );

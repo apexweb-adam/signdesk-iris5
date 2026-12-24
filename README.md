@@ -1,0 +1,109 @@
+# SignDesk
+
+A sign-first counter for pharmacies, clinics and transit desks. The customer signs in ASL, checks the words, and only then does staff see them. The answer comes back in very large text and, with a key, in ASL.
+
+Built on [Sign-Speak IRIS 5](https://docs.sign-speak.com) for The IRIS 5 Hackathon.
+
+**Try it: https://apexweb-adam.github.io/signdesk-iris5/** (no sign-up, no install)
+
+![The customer checks the words before staff see them](docs/confirm.png)
+
+## Try it in 10 seconds
+
+1. Press **Refill before it runs out**.
+2. Look at the lines the customer checks. Tap one to change it, then press **Yes, show staff**.
+3. On the staff side, press a reply. It fills the customer's side.
+
+You do not need to know ASL. Open **API inspector** to see every call.
+
+Without a key the samples are simulated, and the screen says so. SignDesk never makes up a translation for a video it cannot read. Record yourself in demo mode and it tells you a key is needed.
+
+### Run it live on IRIS 5
+
+Press **Demo: add a key** and paste a Sign-Speak key. The same buttons now call the real API:
+
+| You press | SignDesk calls |
+| - | - |
+| A sample | `POST /v1/sign/generations` (the avatar signs the script), then `POST /v1/sign/translations` on that video |
+| A real signer, the camera or an upload | `POST /v1/sign/translations` with `iris.5.glance`, then `GET /v1/sign/translations/{id}` until it is done |
+| A staff reply | `POST /v1/sign/generations`, so the reply is signed too |
+| Send my fixes to Sign-Speak | `POST /v1/feedback` for each line the signer changed |
+
+The key stays in the memory of that tab. It is gone when you reload.
+
+## Run it yourself
+
+Needs Node 22.18 or newer.
+
+```bash
+npm ci
+npm run build
+cp .env.example .env   # optional: put SIGN_SPEAK_API_KEY in it
+npm start              # http://127.0.0.1:8787
+```
+
+`npm run dev` starts the development server with the same backend.
+
+## Why it works this way
+
+**The signer has the last word.** A wrong medicine name or a lost "not" can hurt someone. Nothing reaches staff until the signer approves it. Medicines, numbers, names and denials are underlined, because those are the mistakes that matter.
+
+**Turns are visual.** The side whose turn it is gets a thick pulsing edge and a label. No sound is used anywhere, and the microphone is never opened.
+
+**Staff get a card, not a paragraph.** Fixed rules turn the approved words into a request, an urgency, the details and next steps. No second AI is involved. The card grows with the conversation, so a birth date sent as a reply lands next to the refill. "I do not have chest pain" shows as a denial. "I do not feel well, my chest hurts" is flagged as an emergency.
+
+**Replies are checked for hearing assumptions.** Type "We will call your name" and SignDesk points out that it relies on hearing. It also flags long sentences and jargon, because English may be the customer's second language.
+
+**An interpreter is always one tap away.** The button is on the customer's side at every step. SignDesk covers the short errand. It does not replace a qualified interpreter.
+
+## How it is built
+
+```
+browser ── SignSpeakClient ──┬── SignDesk server ── api.sign-speak.com   (server key, or your key)
+                             ├── api.sign-speak.com                      (hosted page with your key)
+                             └── simulator in the page                   (no key)
+```
+
+One typed client runs against all three, so the demo uses the code a live key uses.
+
+- [`shared/signspeak.ts`](shared/signspeak.ts): the client. Job polling with backoff, `Idempotency-Key` on every create, `Retry-After`, deadlines, upstream cancel, and one sanitizer for everything the inspector shows.
+- [`shared/simulator.ts`](shared/simulator.ts): answers only for the bundled samples.
+- [`shared/intake.ts`](shared/intake.ts): the rules behind the card.
+- [`server/app.ts`](server/app.ts): the proxy. Forwards eight routes and two model families, limits creates per address, passes `request-id` back, and logs nothing.
+- [`src/`](src): the interface. React, with no other runtime library.
+
+`npm run record-samples` uses a key to replace the placeholder sample clips with avatar signing and the words IRIS 5 returned for it.
+
+## Accessibility
+
+- All text is at least 7:1 (WCAG AAA). Automated tests check this on every screen at 1280 and 375 px.
+- Status is always shown by text and shape as well as color.
+- Everything works by keyboard. Main targets are 48 px or larger.
+- Motion stops when the system asks for reduced motion.
+- The camera view has a framing guide, a low-light warning, a visual 3-2-1 and a visual time bar.
+- The font is Atkinson Hyperlegible Next, made for readability by the Braille Institute.
+
+## Privacy
+
+- The conversation stays in the tab. It is erased when the visit ends, the tab closes, or nobody touches it for six minutes. A visual warning comes one minute before.
+- Video only, never sound. A clip leaves the device only when it is sent for translation.
+- Clips go to Sign-Speak, which keeps results for 30 days ([docs](https://docs.sign-speak.com/guides/jobs)). A real deployment in health care needs its own agreement with Sign-Speak.
+- Corrections go to Sign-Speak only if the signer ticks the box.
+
+## Tests
+
+```bash
+npm run verify   # types, build, unit and contract tests, browser tests
+```
+
+The integration tests run against a strict stand-in written from Sign-Speak's published OpenAPI document. It rejects unknown fields, unknown models and reused idempotency keys. Browser tests need Chromium: `npx playwright install chromium`, or set `PW_CHROMIUM` to one you have.
+
+## Limits
+
+- IRIS 5 can be wrong. That is why the signer checks every line.
+- The rules read English phrases they know. Anything else is shown in full as a general request.
+- The interface has not been tested with Deaf customers at a real counter yet. That is the next step, and it should shape what changes.
+
+## Credits
+
+Sample clips are listed in [`public/samples/CREDITS.md`](public/samples/CREDITS.md). Code is under the [MIT license](LICENSE).

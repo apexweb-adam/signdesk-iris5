@@ -32,7 +32,7 @@ export function SignerPanel(props: Props) {
   const last = entries.at(-1);
   const [answering, setAnswering] = useState(false);
   useEffect(() => setAnswering(false), [last?.id]);
-  const showReply = stage.name === 'pick' && last?.from === 'staff' && !answering;
+  const resting = stage.name === 'pick' && last !== undefined && !answering;
 
   return (
     <section className={`side signer ${active ? 'active' : ''}`} aria-labelledby="signer-title">
@@ -41,11 +41,19 @@ export function SignerPanel(props: Props) {
         {active && <span className="turn">Your turn</span>}
       </div>
 
-      {stage.name === 'pick' && !showReply && (
-        <Pick {...props} first={entries.length === 0} onReturn={answering ? () => setAnswering(false) : null} />
+      {stage.name === 'pick' && !resting && (
+        <Pick {...props} first={entries.length === 0} onReturn={last ? () => setAnswering(false) : null} />
       )}
-      {stage.name === 'pick' && showReply && last?.from === 'staff' && (
+      {resting && last.from === 'staff' && (
         <Reply key={last.id} entry={last} live={props.live} onAnswer={(text) => props.onSay(text, 'card')} onSign={() => setAnswering(true)} />
+      )}
+      {resting && last.from === 'signer' && (
+        <div className="sent">
+          <p className="note">Staff can see this now:</p>
+          <p className="said">{last.text}</p>
+          <p className="lead">Their answer will show here, big. You do not need to listen.</p>
+          <button type="button" onClick={() => setAnswering(true)}>Sign something else</button>
+        </div>
       )}
 
       {stage.name === 'working' && (
@@ -113,7 +121,7 @@ function Pick({ session, live, model, onModel, onRun, first, onReturn }: Props &
 
   return (
     <div className="pick">
-      {onReturn && <button type="button" className="text" onClick={onReturn}>Back to the reply</button>}
+      {onReturn && <button type="button" className="text" onClick={onReturn}>Go back</button>}
       <p className="lead">{first ? 'Sign what you need. You check the words before staff see them.' : 'Sign your answer.'}</p>
       <div className="tabs" role="group" aria-label="How do you want to sign?">
         {([['samples', 'Try a sample'], ['camera', 'Use the camera'], ['upload', 'Upload a video']] as const).map(([id, label]) => (

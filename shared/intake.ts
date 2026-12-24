@@ -113,7 +113,23 @@ const GENERAL: Omit<Intent, 'match'> = {
   checklist: ['Read the message in full', 'Reply in writing or with signs'],
 };
 
-export function buildIntake(text: string, place: Place): Intake {
+/** Where the answer to one of the questions above belongs on the card. */
+const ANSWER_LABEL: Partial<Record<string, string>> = {
+  'What is your full name?': 'Name',
+  'What is your date of birth?': 'Date of birth',
+  'How many milligrams is it?': 'Dose',
+  'When did it start?': 'Started',
+  'Which medicine is it?': 'Medicine',
+  'Which day is best for you?': 'Preferred day',
+  'Where do you want to go?': 'Going to',
+  'What does it look like?': 'Description',
+};
+
+/**
+ * @param text everything the signer has approved so far, one message per line
+ * @param answers staff questions with the signer's reply, word for word
+ */
+export function buildIntake(text: string, place: Place, answers: { question: string; answer: string }[] = []): Intake {
   const sentences = splitSentences(text);
   const details: Detail[] = [];
   const add = (label: string, value: string, from: number, critical = true) => {
@@ -174,6 +190,13 @@ export function buildIntake(text: string, place: Place): Intake {
     if (/\bemail me\b/i.test(sentence)) add('Contact by', 'Email', from, false);
   });
 
+  for (const { question, answer } of answers) {
+    const label = ANSWER_LABEL[question];
+    if (label && !details.some((detail) => detail.label === label)) {
+      add(label, answer.replace(/\.$/, ''), Math.max(0, sentences.indexOf(splitSentences(answer)[0] ?? '')));
+    }
+  }
+
   const intent = INTENTS[place].find((rule) => rule.match.test(text)) ?? GENERAL;
   const checklist = [...intent.checklist];
   const has = (label: string) => details.find((detail) => detail.label === label);
@@ -190,7 +213,9 @@ export function buildIntake(text: string, place: Place): Intake {
     intent: { id: intent.id, label: intent.label },
     urgency,
     details,
-    ask: intent.ask.filter(([, known]) => !new RegExp(known.source, 'i').test(text)).map(([question]) => question),
+    ask: intent.ask
+      .filter(([question, known]) => !new RegExp(known.source, 'i').test(text) && !answers.some((item) => item.question === question))
+      .map(([question]) => question),
     checklist,
   };
 }

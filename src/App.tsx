@@ -111,17 +111,22 @@ export function App() {
   const idle = useIdleReset(session.entries.length > 0 && session.stage.name !== 'working', clear);
   const turn = turnOf(session);
   useEffect(() => {
-    // Stacked on a phone, the side whose turn it is scrolls into view.
-    if (session.entries.length > 0 && matchMedia('(max-width: 860px)').matches) {
-      document.querySelector(`.${turn}.side`)?.scrollIntoView({ block: 'start' });
-    }
+    // Whoever's turn it is starts at the top of their own side.
+    if (session.entries.length === 0) return;
+    const side = document.querySelector(`.${turn}.side`);
+    if (side) side.scrollTop = 0;
+    if (matchMedia('(max-width: 860px)').matches) side?.scrollIntoView({ block: 'start' });
   }, [turn, session.entries.length]);
+
+  // A recording lives only as long as it is on screen.
+  const ownUrl = session.stage.name !== 'pick' && session.stage.clip.kind === 'own' ? session.stage.clip.url : null;
+  useEffect(() => (ownUrl ? () => URL.revokeObjectURL(ownUrl) : undefined), [ownUrl]);
 
   return (
     <>
       <div className="screen-only app">
         <header className="bar">
-          <h1><img src="./icon.svg" alt="" width="32" height="32" />SignDesk</h1>
+          <h1><img src="./icon.svg" alt="" width="32" height="32" /><span className="brand">SignDesk</span></h1>
           <fieldset className="places">
             <legend className="sr">Where are you?</legend>
             {(Object.keys(PLACES) as Place[]).map((place) => (
@@ -145,7 +150,7 @@ export function App() {
           <SignerPanel
             session={session} live={live} active={turn === 'signer'} model={model} onModel={setModel}
             onRun={run} onBack={back} onApprove={approve} onNeedKey={() => setKeyOpen(true)}
-            onSay={(text, origin) => dispatch({ type: 'say', id: crypto.randomUUID(), at: Date.now(), text, origin, intake: origin === 'typed' || text.startsWith('EMERGENCY') })}
+            onSay={(text, origin) => dispatch({ type: 'say', id: crypto.randomUUID(), at: Date.now(), text, origin })}
           />
           <StaffPanel
             session={session} live={live} active={turn === 'staff'}
@@ -161,7 +166,7 @@ export function App() {
           </div>
         )}
       </div>
-      <Transcript entries={session.entries} />
+      <Transcript entries={session.entries} place={session.place} />
     </>
   );
 }

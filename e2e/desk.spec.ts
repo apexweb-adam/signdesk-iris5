@@ -7,7 +7,6 @@ const staff = (page: Page) => page.getByRole('region', { name: /Pharmacist|Front
 
 /** WCAG 2.2 A, AA and AAA contrast, no exceptions, and nothing wider than the screen. */
 async function check(page: Page) {
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
   const { violations } = await new AxeBuilder({ page }).options({ rules: { 'color-contrast-enhanced': { enabled: true } } }).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -42,6 +41,13 @@ test('one click from landing to a request card, then a giant reply', async ({ pa
   await check(page);
   await page.screenshot({ path: info.outputPath('5-full.png') });
   await page.getByRole('button', { name: 'Close' }).click();
+  await staff(page).getByRole('button', { name: 'What is your date of birth?' }).click();
+  await customer(page).getByRole('button', { name: 'Type instead' }).click();
+  await customer(page).getByLabel('Type to staff').fill('May 4, 1988');
+  await customer(page).getByRole('button', { name: 'Show staff' }).click();
+  const card = staff(page).getByRole('article', { name: 'Request card' });
+  await expect(card.getByText('May 4, 1988')).toBeVisible();
+  await expect(card.getByText('lisinopril', { exact: true })).toBeVisible();
   await staff(page).getByRole('button', { name: 'End visit and erase' }).click();
   await expect(page.getByText('lisinopril')).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -70,7 +76,7 @@ test('demo mode never invents a translation for a camera clip', async ({ page },
   await check(page);
   await page.screenshot({ path: info.outputPath('camera.png'), fullPage: true });
   await page.getByRole('button', { name: 'Start signing' }).click();
-  await expect(page.locator('.count')).toHaveText('3');
+  await expect(page.locator('p.count')).toHaveText('3');
   await page.getByRole('button', { name: 'I am done signing' }).click({ timeout: 10_000 });
   await expect(page.getByRole('heading', { name: 'This clip needs live IRIS 5' })).toBeVisible();
   await check(page);
@@ -102,7 +108,7 @@ test('live: camera clip, upload, ASL reply and inspector', async ({ page }, info
   await expect(inspector.getByText('Simulated', { exact: true })).toHaveCount(0);
   await inspector.locator('summary', { hasText: 'POST /v1/sign/translations' }).first().click();
   await expect(inspector.getByText(/"model": "iris\.5\.glance"/).first()).toBeVisible();
-  await expect(inspector.getByText(/base64 video/)).toBeVisible();
+  await expect(inspector.getByText(/base64 video/).first()).toBeVisible();
   await check(page);
   await page.screenshot({ path: info.outputPath('inspector.png') });
 });

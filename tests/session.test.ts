@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { SignTranslation } from '../shared/signspeak.ts';
 import { SCENARIOS } from '../shared/scenarios.ts';
-import { emptySession, latestIntake, linesOf, reduce, summaryText, turnOf, type Action, type Clip } from '../src/session.ts';
+import { emptySession, intakeOf, linesOf, reduce, summaryText, turnOf, type Action, type Clip } from '../src/session.ts';
 
 const clip: Clip = { kind: 'scenario', scenario: SCENARIOS[1]!, url: 'x.mp4' };
 const result: SignTranslation = { id: 'slrtx_1', object: 'sign.translation', status: 'completed', model: 'iris.5.glance', created_at: 1, text: 'I have a fever.' };
@@ -21,8 +21,8 @@ it('shows staff nothing until the signer approves', () => {
 it('keeps the original when the signer fixes a line, and builds the card from the fixed words', () => {
   const state = play(...translated, { type: 'approve', id: 'a', at: 1, text: 'I do not have a fever.' });
   expect(state.entries[0]).toMatchObject({ before: 'I have a fever.', text: 'I do not have a fever.' });
-  expect(latestIntake(state.entries)?.intake?.details[0]).toMatchObject({ label: 'Says no to', value: 'fever' });
-  expect(summaryText(state.entries)).toContain("Before the customer's fix: I have a fever.");
+  expect(intakeOf(state.entries, 'clinic')?.details[0]).toMatchObject({ label: 'Says no to', value: 'fever' });
+  expect(summaryText(state.entries, 'clinic')).toContain("Before the customer's fix: I have a fever.");
 });
 
 it('ignores a late result after the signer went back', () => {
@@ -36,16 +36,28 @@ it('takes turns, keeps the card through a yes or no, and attaches the ASL clip',
     ...translated, { type: 'approve', id: 'a', at: 1, text: 'I have a fever.' },
     { type: 'reply', id: 'b', at: 2, text: 'Does it hurt?', clip: null, making: true },
     { type: 'clip', id: 'b', clip: 'https://x/a.mp4' },
-    { type: 'say', id: 'c', at: 3, text: 'Yes', origin: 'card', intake: false },
+    { type: 'say', id: 'c', at: 3, text: 'Yes', origin: 'card' },
   );
   expect(state.entries[1]).toMatchObject({ clipState: 'ready', clip: 'https://x/a.mp4' });
-  expect(latestIntake(state.entries)?.id).toBe('a');
+  expect(intakeOf(state.entries, 'clinic')?.sentences).toEqual(['I have a fever.']);
   expect(turnOf(state)).toBe('staff');
   expect(reduce(state, { type: 'clip', id: 'b', clip: null }).entries[1]).toMatchObject({ clipState: 'failed' });
 });
 
+it('adds a later answer to the same card and stops asking for it', () => {
+  const state = play(
+    { type: 'say', id: '1', at: 1, text: 'I need to refill my metformin, 500 mg', origin: 'typed' },
+    { type: 'reply', id: '2', at: 2, text: 'What is your date of birth?', clip: null, making: false },
+    { type: 'say', id: '3', at: 3, text: 'May 4, 1988.', origin: 'typed' },
+  );
+  const intake = intakeOf(state.entries, 'pharmacy')!;
+  expect(intake.intent.id).toBe('refill');
+  expect(intake.details).toContainEqual({ label: 'Date of birth', value: 'May 4, 1988', from: 1, critical: true });
+  expect(intake.ask).toEqual(['What is your full name?']);
+});
+
 it('erases everything at the end of a visit but keeps the place', () => {
-  const state = play({ type: 'place', place: 'transit' }, { type: 'say', id: 'c', at: 3, text: 'Help', origin: 'typed', intake: true }, { type: 'clear' });
+  const state = play({ type: 'place', place: 'transit' }, { type: 'say', id: 'c', at: 3, text: 'Help', origin: 'typed' }, { type: 'clear' });
   expect(state).toEqual({ ...emptySession, place: 'transit' });
 });
 
