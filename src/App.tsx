@@ -5,6 +5,7 @@ import { SCENARIO_URL_PREFIX } from '../shared/simulator.ts';
 import recorded from './recorded.json';
 import { emptySession, isBusy, linesOf, reduce, turnOf, type Clip } from './session.ts';
 import { useSignSpeak } from './useSignSpeak.ts';
+import { IdleWarning } from './components/IdleWarning.tsx';
 import { useIdleReset } from './useIdleReset.ts';
 import { publish } from './components/SecondScreen.tsx';
 import { SignerPanel } from './components/SignerPanel.tsx';
@@ -179,12 +180,7 @@ export function App() {
         </main>
         <Inspector open={inspectorOpen} onClose={closeInspector} exchanges={api.exchanges} live={live} direct={api.direct} />
         {keyOpen && <KeyDialog api={api} onClose={() => setKeyOpen(false)} />}
-        {idle.secondsLeft !== null && (
-          <div className="idle" role="alertdialog" aria-labelledby="idle-title">
-            <p id="idle-title">Are you still here? This visit will be erased in <strong>{idle.secondsLeft}</strong> seconds.</p>
-            <button type="button" className="primary" autoFocus onClick={idle.stay}>I am still here</button>
-          </div>
-        )}
+        {idle.secondsLeft !== null && <IdleWarning secondsLeft={idle.secondsLeft} onStay={idle.stay} />}
       </div>
       <Transcript entries={session.entries} place={session.place} />
     </>

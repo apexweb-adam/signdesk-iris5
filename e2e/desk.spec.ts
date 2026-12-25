@@ -76,7 +76,7 @@ test('a rejected translation is erased when nobody stays', async ({ page }) => {
   await page.getByRole('button', { name: 'No, sign again' }).click();
   await page.getByRole('button', { name: 'API inspector' }).click();
   await expect(page.getByText('/v1/sign/translations').first()).toBeVisible();
-  // The page scrolls by itself, for example when a panel opens. That is not a person.
+  // The page scrolls by itself, for example when it shows a reply. That is not a person.
   await page.clock.fastForward('04:00');
   await page.evaluate(() => new Promise<void>((done) => {
     addEventListener('scroll', () => done(), { capture: true, once: true });
@@ -91,6 +91,41 @@ test('a rejected translation is erased when nobody stays', async ({ page }) => {
   await expect(page.getByText('This visit will be erased in')).toBeVisible();
   await page.clock.fastForward('01:00');
   await expect(page.getByText('No calls yet.')).toBeVisible();
+});
+
+test('the erase warning shows above a full-screen reply, and its button presses nothing else', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await page.getByRole('button', { name: /Refill before it runs out/ }).click();
+  await page.getByRole('button', { name: 'Yes, show staff' }).click();
+  await staff(page).getByRole('button', { name: /ready in 20 minutes/ }).click();
+  await page.evaluate(() => {
+    const pressed: string[] = [];
+    Object.assign(window, { pressed });
+    addEventListener('click', ({ target }) => pressed.push((target as Element).closest('button')?.textContent ?? ''), true);
+  });
+  const pressed = () => page.evaluate(() => (window as unknown as { pressed: string[] }).pressed);
+  const still = page.getByRole('button', { name: 'I am still here' });
+
+  await page.clock.fastForward('05:30');
+  await still.click();
+  await expect(still).toHaveCount(0);
+  expect(await pressed()).toEqual(['I am still here']);
+
+  await customer(page).getByRole('button', { name: 'Show full screen' }).click();
+  const inReply = page.getByRole('button', { name: 'Turn around' });
+  await expect(inReply).toBeFocused();
+  await page.clock.fastForward('05:30');
+  await expect(still).toBeFocused();
+  await check(page);
+  await still.press('Enter');
+  await expect(still).toHaveCount(0);
+  await expect(inReply).toBeFocused();
+  expect(await pressed()).toEqual(['I am still here', 'Show full screen', 'I am still here']);
+
+  await page.clock.fastForward('06:30');
+  await expect(page.getByText('lisinopril')).toHaveCount(0);
+  await expect(inReply).toHaveCount(0);
 });
 
 test('demo mode never invents a translation for a camera clip', async ({ page }, info) => {
