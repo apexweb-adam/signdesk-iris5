@@ -84,9 +84,11 @@ test('a rejected translation is erased when nobody stays', async ({ page }) => {
   }));
   await page.clock.fastForward('01:30');
   await expect(page.getByText('This visit will be erased in')).toBeVisible();
-  // A hand on the wheel is.
+  // A hand on the wheel is, but it does not answer the question: it only gets the full minute again.
   await page.mouse.wheel(0, 40);
-  await expect(page.getByText('This visit will be erased in')).toHaveCount(0);
+  await expect(page.getByText(/erased in (59|60) seconds/)).toBeVisible();
+  await page.getByRole('button', { name: 'I am still here' }).click();
+  await expect(page.locator('dialog.idle')).toHaveCount(0);
   await page.clock.fastForward('05:30');
   await expect(page.getByText('This visit will be erased in')).toBeVisible();
   await page.clock.fastForward('01:00');
@@ -125,6 +127,11 @@ test('the erase warning shows above a full-screen reply, and no press goes throu
     await page.waitForTimeout(1200);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
+  // A long touch may be no click, and then the question stays open.
+  const answerIfAsked = async () => {
+    await page.waitForTimeout(500);
+    if (await still.count()) await still.click();
+  };
   const middle = async () => {
     const box = (await still.boundingBox())!;
     return [box.x + box.width * 0.75, box.y + box.height / 2] as const;
@@ -138,7 +145,16 @@ test('the erase warning shows above a full-screen reply, and no press goes throu
   await warn();
   const { height } = page.viewportSize()!;
   await longPress(phone ? 76 : 125, height - 60);
+  await answerIfAsked();
   await expect(still).toHaveCount(0);
+  // The second tap of a double tap, let go when the warning is gone.
+  await warn();
+  const [x, y] = [phone ? 76 : 125, height - 60];
+  await still.click();
+  await page.waitForTimeout(150);
+  await longPress(x, y);
+  await expect(still).toHaveCount(0);
+  await expect(staff(page).getByRole('article', { name: 'Request card' })).not.toHaveClass(/emergency/);
   expect((await pressed()).filter((name) => !['I am still here', 'no button'].includes(name))).toEqual([]);
 
   await customer(page).getByRole('button', { name: 'Show full screen' }).click();
@@ -148,6 +164,7 @@ test('the erase warning shows above a full-screen reply, and no press goes throu
   await warn();
   await check(page);
   await longPress(...await middle());
+  await answerIfAsked();
   await expect(still).toHaveCount(0);
   // Held keys repeat, and the focus goes back to the button below.
   for (const key of ['Enter', 'Space', 'Escape']) {
@@ -156,7 +173,6 @@ test('the erase warning shows above a full-screen reply, and no press goes throu
       await page.keyboard.down(key);
       await page.waitForTimeout(350);
     }
-    await expect(still, `held ${key}`).toBeVisible();
     await page.keyboard.up(key);
     await expect(still, `released ${key}`).toHaveCount(0);
     await expect(inReply, `after ${key}`).toBeFocused();
@@ -173,6 +189,28 @@ test('the erase warning shows above a full-screen reply, and no press goes throu
   await page.clock.fastForward('06:30');
   await expect(page.getByText('lisinopril')).toHaveCount(0);
   await expect(inReply).toHaveCount(0);
+});
+
+test('a switch or screen reader answers the warning and is never locked out', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  // Enter ends the pick stage while the key is still down.
+  await page.getByRole('button', { name: /Refill before it runs out/ }).focus();
+  await page.keyboard.press('Enter', { delay: 200 });
+  await page.getByRole('button', { name: 'Yes, show staff' }).click();
+  const still = page.getByRole('button', { name: 'I am still here' });
+  const click = (button: ReturnType<typeof page.getByRole>) => button.evaluate((element: HTMLElement) => element.click());
+  await page.clock.fastForward('05:30');
+  await expect(still).toBeFocused();
+  await click(still);
+  await expect(page.locator('dialog.idle')).toHaveCount(0);
+  await expect(page.getByText('lisinopril').first()).toBeVisible();
+  // The tablet sleeps, and a wheel wakes it: only the clock moves, no timer runs.
+  await page.clock.setFixedTime(await page.evaluate(() => Date.now() + 7 * 60_000));
+  await page.mouse.wheel(0, 40);
+  await expect(page.getByText('lisinopril')).toHaveCount(0);
+  await click(customer(page).getByRole('button', { name: 'Emergency' }));
+  await expect(staff(page).getByRole('article', { name: 'Request card' })).toHaveClass(/emergency/);
 });
 
 test('demo mode never invents a translation for a camera clip', async ({ page }, info) => {

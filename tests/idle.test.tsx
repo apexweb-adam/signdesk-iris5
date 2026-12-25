@@ -4,91 +4,155 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useIdleReset } from '../src/useIdleReset.ts';
 
 const MINUTE = 60_000;
-beforeEach(() => void vi.useFakeTimers());
+const press = vi.fn();
+let button: HTMLButtonElement;
+beforeEach(() => {
+  vi.useFakeTimers();
+  press.mockClear();
+  button = document.body.appendChild(document.createElement('button'));
+  button.addEventListener('click', press);
+});
 afterEach(() => {
   cleanup();
+  button.remove();
   vi.useRealTimers();
 });
 
 const start = () => {
   const erase = vi.fn();
-  return { erase, hook: renderHook(() => useIdleReset(true, erase)) };
+  return { erase, hook: renderHook(({ enabled }) => useIdleReset(enabled, erase), { initialProps: { enabled: true } }) };
 };
-const input = (name: string) => act(() => void window.dispatchEvent(new Event(name)));
+const send = (event: Event) => act(() => void button.dispatchEvent(event));
+const input = (name: string) => send(new Event(name, { bubbles: true }));
+const key = (name: string, repeat = false) => {
+  const event = new KeyboardEvent('keydown', { key: name, repeat, bubbles: true, cancelable: true });
+  send(event);
+  return event;
+};
+/** A finger or a mouse: detail counts the clicks. */
+const release = () => send(new MouseEvent('click', { detail: 1, bubbles: true, cancelable: true }));
+/** A switch, a screen reader or a key: a click and nothing before it. */
+const clickOnly = () => act(() => button.click());
+const pass = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 /** Time passes and no timer runs, as on a sleeping tablet. */
 const sleep = (ms: number) => vi.setSystemTime(Date.now() + ms);
+const wake = { pointerdown: () => input('pointerdown'), keydown: () => key('Enter'), wheel: () => input('wheel'), touchmove: () => input('touchmove'), click: clickOnly };
 
-it.each(['pointerdown', 'keydown', 'wheel', 'touchmove'])('%s after a sleep past the limit erases the last visit', (name) => {
+it.each(Object.entries(wake))('%s after a sleep past the limit erases the last visit once, presses nothing, and locks nobody out', (_, touch) => {
   const { erase, hook } = start();
   sleep(6 * MINUTE);
-  input(name);
+  touch();
   expect(erase).toHaveBeenCalledTimes(1);
-  input(name);
-  expect(erase).toHaveBeenCalledTimes(1);
+  expect(press).not.toHaveBeenCalled();
   expect(hook.result.current.secondsLeft).toBeNull();
+  sleep(30_000);
+  clickOnly();
+  expect(press).toHaveBeenCalledTimes(1);
+  expect(erase).toHaveBeenCalledTimes(1);
 });
 
-it('the touch that erases an overdue visit presses nothing on the fresh screen, and the next one does', () => {
-  const { erase } = start();
-  const press = vi.fn();
-  const button = document.body.appendChild(document.createElement('button'));
-  button.addEventListener('click', press);
+it('the touch that erases an overdue visit does not press the fresh screen, also when the start screen needs no timer', () => {
+  const { erase, hook } = start();
   sleep(6 * MINUTE);
   input('pointerdown');
-  act(() => button.click());
+  hook.rerender({ enabled: false });
+  release();
   expect(press).not.toHaveBeenCalled();
   input('pointerdown');
-  act(() => button.click());
+  release();
   expect(press).toHaveBeenCalledTimes(1);
-  // A screen reader sends only the click: it erases and stops there, and the one after it works.
-  sleep(6 * MINUTE);
-  act(() => button.click());
-  expect(erase).toHaveBeenCalledTimes(2);
-  expect(press).toHaveBeenCalledTimes(1);
-  act(() => button.click());
-  expect(press).toHaveBeenCalledTimes(2);
-  button.remove();
+  expect(erase).toHaveBeenCalledTimes(1);
 });
 
-it.each([['pointerdown', 'pointerup'], ['pointerdown', 'pointercancel'], ['keydown', 'keyup']])('the warning stays from %s until just after %s', (down, up) => {
+it('Back after a sleep past the limit erases the last visit and locks nobody out', () => {
   const { erase, hook } = start();
-  act(() => void vi.advanceTimersByTime(5 * MINUTE + 30_000));
+  pass(5 * MINUTE + 30_000);
+  sleep(MINUTE);
+  act(() => hook.result.current.onClose());
+  expect(erase).toHaveBeenCalledTimes(1);
+  clickOnly();
+  expect(press).toHaveBeenCalledTimes(1);
+});
+
+const answers = { 'a tap': () => { input('pointerdown'); release(); }, 'a click alone': clickOnly, Escape: () => key('Escape') };
+it.each(Object.entries(answers))('%s answers the warning, which leaves a moment later and keeps the visit', (_, answer) => {
+  const { erase, hook } = start();
+  // A press that began on the last screen and never ended there must not matter.
+  input('pointerdown');
+  key('Enter');
+  hook.rerender({ enabled: false });
+  hook.rerender({ enabled: true });
+  pass(5 * MINUTE + 30_000);
   expect(hook.result.current.secondsLeft).toBe(30);
-  input(down);
-  input('touchmove');
-  act(() => void vi.advanceTimersByTime(5000));
-  expect(hook.result.current.secondsLeft).toBe(30);
-  input(up);
-  act(() => void vi.advanceTimersByTime(299));
-  expect(hook.result.current.secondsLeft).toBe(30);
-  act(() => void vi.advanceTimersByTime(1));
+  answer();
+  pass(299);
+  expect(hook.result.current.secondsLeft).not.toBeNull();
+  pass(1);
+  expect(hook.result.current.secondsLeft).toBeNull();
+  pass(4 * MINUTE + 59_000);
   expect(hook.result.current.secondsLeft).toBeNull();
   expect(erase).not.toHaveBeenCalled();
 });
 
-it('a press that never ends does not keep the visit', () => {
-  const { erase } = start();
-  act(() => void vi.advanceTimersByTime(5 * MINUTE + 30_000));
+it('Back answers the warning, and the next one shows again', () => {
+  const { erase, hook } = start();
+  pass(5 * MINUTE + 30_000);
+  act(() => hook.result.current.onClose());
+  expect(hook.result.current.secondsLeft).toBeNull();
+  pass(5 * MINUTE + 1000);
+  expect(hook.result.current.secondsLeft).toBeGreaterThan(50);
+  expect(erase).not.toHaveBeenCalled();
+});
+
+it.each(['pointerdown', 'wheel', 'touchmove'])('%s without an answer gives the full minute again, and no more', (name) => {
+  const { erase, hook } = start();
+  pass(5 * MINUTE + 50_000);
+  input(name);
+  pass(1000);
+  expect(hook.result.current.secondsLeft).toBeGreaterThan(58);
+  pass(MINUTE);
+  expect(erase).toHaveBeenCalledTimes(1);
+});
+
+it('a finger that goes down on the warning presses nothing when it comes up after the warning left', () => {
+  start();
+  pass(5 * MINUTE + 30_000);
+  clickOnly();
+  press.mockClear();
+  pass(200);
   input('pointerdown');
-  act(() => void vi.advanceTimersByTime(6 * MINUTE + 1000));
-  expect(erase).toHaveBeenCalled();
+  pass(200);
+  release();
+  expect(press).not.toHaveBeenCalled();
+});
+
+it('a held key acts once and does not keep the visit', () => {
+  const { erase } = start();
+  expect(key('Enter').defaultPrevented).toBe(false);
+  for (let i = 0; i < 13; i++) {
+    pass(MINUTE / 2);
+    expect(key('Enter', true).defaultPrevented).toBe(true);
+    expect(key('Escape', true).defaultPrevented).toBe(true);
+    expect(key('a', true).defaultPrevented).toBe(false);
+  }
+  expect(erase).toHaveBeenCalledTimes(1);
 });
 
 it('a person who comes back in time keeps the visit for six more minutes', () => {
   const { erase, hook } = start();
   sleep(6 * MINUTE - 1);
   input('pointerdown');
-  act(() => void vi.advanceTimersByTime(5 * MINUTE + 30_000));
+  pass(5 * MINUTE + 30_000);
   expect(erase).not.toHaveBeenCalled();
   expect(hook.result.current.secondsLeft).toBeLessThanOrEqual(31);
-  act(() => void vi.advanceTimersByTime(31_000));
+  pass(31_000);
   expect(erase).toHaveBeenCalledTimes(1);
 });
 
 it('a scroll is not a person', () => {
   const { erase } = start();
   for (let i = 0; i < 6; i++) {
-    act(() => void vi.advanceTimersByTime(MINUTE));
+    pass(MINUTE);
     input('scroll');
   }
   expect(erase).toHaveBeenCalledTimes(1);
