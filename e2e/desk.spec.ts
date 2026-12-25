@@ -76,6 +76,17 @@ test('a rejected translation is erased when nobody stays', async ({ page }) => {
   await page.getByRole('button', { name: 'No, sign again' }).click();
   await page.getByRole('button', { name: 'API inspector' }).click();
   await expect(page.getByText('/v1/sign/translations').first()).toBeVisible();
+  // The page scrolls by itself, for example when a panel opens. That is not a person.
+  await page.clock.fastForward('04:00');
+  await page.evaluate(() => new Promise<void>((done) => {
+    addEventListener('scroll', () => done(), { capture: true, once: true });
+    document.body.dispatchEvent(new Event('scroll', { bubbles: true }));
+  }));
+  await page.clock.fastForward('01:30');
+  await expect(page.getByText('This visit will be erased in')).toBeVisible();
+  // A hand on the wheel is.
+  await page.mouse.wheel(0, 40);
+  await expect(page.getByText('This visit will be erased in')).toHaveCount(0);
   await page.clock.fastForward('05:30');
   await expect(page.getByText('This visit will be erased in')).toBeVisible();
   await page.clock.fastForward('01:00');

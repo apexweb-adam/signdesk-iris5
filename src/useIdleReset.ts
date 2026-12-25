@@ -15,7 +15,8 @@ export function useIdleReset(enabled: boolean, onReset: () => void) {
   useEffect(() => {
     if (!enabled) return setSecondsLeft(null);
     stay();
-    const events = ['pointerdown', 'keydown', 'scroll'] as const;
+    // Not 'scroll': the page also scrolls by itself, and that would keep an empty kiosk awake.
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const;
     for (const name of events) window.addEventListener(name, stay, { capture: true, passive: true });
     const timer = setInterval(() => {
       const left = Math.ceil((last.current + QUIET_MS + WARNING_S * 1000 - Date.now()) / 1000);
