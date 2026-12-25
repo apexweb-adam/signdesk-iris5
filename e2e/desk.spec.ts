@@ -156,17 +156,18 @@ test('the erase warning shows above a full-screen reply, and no press goes throu
       await page.keyboard.down(key);
       await page.waitForTimeout(350);
     }
-    await expect(still).toBeVisible();
+    await expect(still, `held ${key}`).toBeVisible();
     await page.keyboard.up(key);
-    await expect(still).toHaveCount(0);
-    await expect(inReply).toBeFocused();
+    await expect(still, `released ${key}`).toHaveCount(0);
+    await expect(inReply, `after ${key}`).toBeFocused();
   }
   expect((await pressed()).filter((name) => name !== 'I am still here')).toEqual([]);
   // Back on Android closes the dialog without a key.
   await warn();
   await page.evaluate(() => document.querySelector<HTMLDialogElement>('dialog.idle')!.close());
-  await expect(still).toHaveCount(0);
-  await page.clock.fastForward('05:00');
+  await expect(page.locator('dialog.idle')).toHaveCount(0);
+  // Past the old deadline, and short of the next warning at five minutes.
+  await page.clock.fastForward('04:00');
   await expect(inReply).toBeVisible();
 
   await page.clock.fastForward('06:30');
