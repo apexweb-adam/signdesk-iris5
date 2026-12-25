@@ -54,7 +54,7 @@ type Rule = [RegExp, string];
 const EMERGENCY: Rule[] = [
   [/\bchest\b[^.;!?]{0,40}?\b(?:pains?|pressure|tight(?:ness)?|hurts?|hurting|aches?|squeez\w*|burn\w*)\b|\b(?:pains?|pressure|tight(?:ness)?|hurts?)\b[^.;!?]{0,40}?\bchest\b/i, 'chest pain or tightness'],
   [/\b(?:can ?not|can't|cant|unable|not able|trouble|difficult\w*|hard|struggl\w*|problems?|short\w*|stopped)\b[^.,;!?]{0,25}?\bbreath\w*|\bbreath\w*\b[^.,;!?]{0,12}?\b(?:hard|difficult|trouble|problems?|short|stopped)\b|(?:\bnot|n'?t) breathing\b|\bnot think (?:I|he|she) can breathe\b|\bchoking\b/i, 'trouble breathing'],
-  [/\b(?:throat|tongue|face|lips?|mouth)\b(?:'s)?(?:\s+[\w']+){0,3}\s+(?:clos(?:ed|es|ing)|swell\w*|swollen)\b|\b(?:swelling|swollen)\b(?:\s+\w+){0,2}\s+(?:throat|tongue|face|lips?|mouth)\b|\bthroat\b[^.;!?]{0,40}?\btight\w*|\btight\w* (?:in \w+ )?throat\b|\banaphyla\w*/i, 'swelling or tightness of the face or throat'],
+  [/\b(?:throat|tongue|face|lips?|mouth)\b(?:'s)?(?:\s+[\w']+){0,3}\s+(?:clos(?:ed|es|ing)|swell\w*|swollen)\b|\b(?:swelling|swollen)\b(?:\s+\w+){0,2}\s+(?:throat|tongue|face|lips?|mouth)\b|\b(?:throat|airway)\b[^.;!?]{0,40}?\btight\w*|\btight\w* (?:in \w+ )?(?:throat|airway)\b|\banaphyla\w*/i, 'swelling or tightness of the face or throat'],
   [/\b(?:overdos(?:e|ed|es|ing)|(?:took|taken|taking|take) too many)\b/i, 'a possible overdose'],
   [/\b(?:strokes?|seizures?|heart attacks?|unconscious|pass(?:ed|es|ing)? out|faint(?:ed|s|ing)?)\b/i, 'a medical emergency'],
   [/\bbleed(?:s|ing)? (?:a lot|badly|heavily|severely)\b|\b(?:heavy|severe) bleeding\b/i, 'heavy bleeding'],
@@ -62,7 +62,7 @@ const EMERGENCY: Rule[] = [
   [new RegExp(`\\b(?:lost|lose|losing) ${WHOSE} (?:child|children|kids?|son|daughter|baby)\\b|\\b${FAMILY}\\b(?:'s)?(?: (?:is|are|was|were|has|have|went|gone|been|not|still|isn't|aren't|wasn't|weren't|hasn't|haven't)){0,4} (?:missing|lost)\\b(?! (?:his|her|their|my|the|an?)\\b)|\\b(?:can ?not|can't|cant) find ${WHOSE} ${FAMILY}\\b(?!'s)`, 'i'), 'a missing person'],
   [new RegExp(`\\b(?:kill|hurt|harm)(?:ing)? ${SELF}\\b|\\b(?:want|wants|wanted|wanting) to die\\b|\\bsuicid\\w*`, 'i'), 'suicide or hurting oneself'],
   [/\b(?:(?:call|dial|need) 9-?1-?1|ambulances?|paramedics?|emergenc(?:y|ies))\b/i, 'emergency help'],
-  [new RegExp(`\\battack(?:ed|ing)\\b|\\bbeing followed\\b|\\bfollow(?:ed|ing|s) ${THEM}\\b|\\b(?:has|have|had|got|with|pulled) (?:an? |any )?${WEAPON}\\b`, 'i'), 'personal danger'],
+  [new RegExp(`\\battack(?:ed|ing)\\b|\\b(?:being|am|was|were|been|get|getting) followed\\b|\\bfollow(?:ed|ing|s) ${THEM}\\b|\\b(?:has|have|had|got|with|pulled) (?:an? |any )?${WEAPON}\\b`, 'i'), 'personal danger'],
 ];
 const BLEEDING: Rule = [/\bbleed\w*/i, 'pregnancy and bleeding'];
 
@@ -72,7 +72,7 @@ const FEW_LEFT: Rule = [/(?<!\d[.,/-])(?<!\b(?:twenty|thirty|forty|fifty|sixty|s
 const LOW_SUPPLY = new RegExp(`${FEW_LEFT[0].source}|${RAN_OUT[0].source}`, 'i');
 
 const URGENT: Rule[] = [
-  [/\b(?:in|at|to) the (?:hospital|emergency room|ER)\b/i, 'the hospital'],
+  [/\b(?:in|at|to|from) the (?:hospital|emergency room|ER)\b/i, 'the hospital'],
   [/\b(?:getting|got|gets) worse\b|\bsevere(?:ly)?\b|\bhigh fevers?\b/i, 'something severe or getting worse'],
   [new RegExp(`\\b(?:rash(?:es)?|hives|side[ -]effects?|(?:bad|allergic) reactions?)\\b`, 'i'), 'a possible reaction'],
   [/\bbleed(?:s|ing)?\b/i, 'bleeding'],
@@ -96,7 +96,7 @@ const WATCH: Rule[] = [
 const SUPPLY_ASKED = new RegExp(`\\b${SUPPLY}\\b[^.;!?]{0,20}?\\b(?:left|remaining)\\b|\\benough (?:\\w+ )?${SUPPLY}\\b`, 'i');
 
 /** "Can you breathe?" is the other way round: here a yes is good news, and anything else is not. */
-const ABLE = /\b(?:can|could|able to) (?:(?:you|he|she|they|your \w+) )?(?:still )?(?:breathe|(?:move|feel) (?:your|his|her|their|both) (?:\w+ )?(?:arm|leg|face|hand|finger|foot|feet|toe|side|neck)s?)\b|\b(?:are|is) (?:you|he|she|they|your \w+) (?:still )?(?:breathing (?:ok|okay|well|fine|normally)|breathing(?=[?.!]*$)|awake|conscious|safe)\b|\bfeel safe\b/i;
+const ABLE = /(?:\b(?:can|could) (?:you|he|she|they|your \w+)|\b(?:are|is) (?:you|he|she|they|your \w+) able to|^able to) (?:still )?(?:breathe|(?:move|feel) (?:your|his|her|their|both) (?:\w+ )?(?:arm|leg|face|hand|finger|foot|feet|toe|side|neck)s?)\b|\b(?:are|is) (?:you|he|she|they|your \w+) (?:still )?(?:breathing (?:ok|okay|well|fine|normally)|breathing(?=[?.!]*$)|awake|conscious|safe)\b|\bfeel safe\b/i;
 const NOT_ABLE = 'trouble breathing, moving, staying awake or being safe';
 
 /** Exported so a test can try every rule in every direction. */

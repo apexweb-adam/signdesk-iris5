@@ -156,6 +156,8 @@ describe('a danger in the staff words', () => {
   });
   it('knows which staff words are only advice', () => {
     expect(reply('This can cause a rash.', 'Okay.')).toBe('check');
+    expect(reply('You should be able to breathe easier soon.', 'Okay.')).toBe('check');
+    expect(reply('Are you able to breathe?', 'No')).toBe('emergency');
     expect(reply('Take one pill every day.', 'Okay.')).toBe('routine');
     expect(reply('It will be ready tonight.', 'Thank you.')).toBe('routine');
     expect(reply('Can you move your bag?', 'No')).toBe('routine');
@@ -170,8 +172,8 @@ describe('the same danger words in every form', () => {
       expect(level(text), text).not.toBe('routine');
     }
   });
-  it.each(['Someone is following me.', 'Please call 9-1-1.', 'He has a weapon.', 'I am hurting myself.'])('emergency: %s', (text) => expect(level(text)).toBe('emergency'));
-  it.each(['My stomach hurts severely.', 'I am severely allergic to penicillin.', 'I had two allergic reactions.', 'I have rashes on my arms.'])('urgent: %s', (text) => expect(level(text)).toBe('urgent'));
+  it.each(['Someone is following me.', 'I think I was followed.', 'My airway is tight.', 'Please call 9-1-1.', 'He has a weapon.', 'I am hurting myself.'])('emergency: %s', (text) => expect(level(text)).toBe('emergency'));
+  it.each(['My stomach hurts severely.', 'I am severely allergic to penicillin.', 'I had two allergic reactions.', 'I have rashes on my arms.', 'I just came from the ER.'])('urgent: %s', (text) => expect(level(text)).toBe('urgent'));
   it.each(['My insulin was not lost.', 'My uncle is not missing.', 'I do not have allergic reactions.', 'I have no emergencies.', 'This is not an emergency.', 'I do not have a gun.', 'I am in danger.'])('check: %s', (text) => expect(level(text)).toBe('check'));
 });
 

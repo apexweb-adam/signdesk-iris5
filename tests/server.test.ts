@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -48,6 +48,14 @@ describe('proxy', () => {
     const config = await (await fetch(`${base}/api/config`)).text();
     expect(JSON.parse(config)).toEqual({ app: 'signdesk', serverKey: true });
     expect(config).not.toContain(TEST_KEY);
+  });
+
+  it('answers for itself even next to the file that tells a static host there is no server', async () => {
+    const file = await readFile(new URL('../public/api/config', import.meta.url), 'utf8');
+    expect(JSON.parse(file)).toEqual({ app: 'static' });
+    await mkdir(join(dir, 'api'));
+    await writeFile(join(dir, 'api', 'config'), file);
+    expect(await (await fetch(`${base}/api/config`)).json()).toEqual({ app: 'signdesk', serverKey: true });
   });
 
   it('passes back request-id and rate limits, and nothing internal', async () => {

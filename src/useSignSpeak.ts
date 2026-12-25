@@ -22,6 +22,7 @@ export function useSignSpeak() {
 
   useEffect(() => {
     let current = true;
+    // On a static host this is the file public/api/config, which says there is no server.
     fetch('./api/config')
       .then((response) => response.json())
       .then((config: { app?: string; serverKey?: boolean }) =>
