@@ -5,8 +5,9 @@
  *   - Every row is one of the customer's own sentences, in the order they said
  *     them, under a topic. The card never restates a sentence as a fact, so a
  *     correction cannot leave a wrong fact behind: staff read both.
- *   - A danger word always raises something. A plain denial lowers it to "Check",
- *     never to "No alert".
+ *   - A danger word on the lists always raises something, in the customer's words and
+ *     in the staff words they answer. A plain "no" lowers it to "Check", never to
+ *     "No alert".
  */
 import type { Place } from './scenarios.ts';
 
@@ -35,43 +36,71 @@ export interface Intake {
 }
 
 const FAMILY = '(?:child|children|kids?|son|daughter|baby|boy|girl|wife|husband|partner|mother|father|mom|dad|sister|brother|grand\\w+)';
+const ANYONE = `(?:${FAMILY}|toddler|uncle|aunt|cousin|niece|nephew|friend|spouse|boyfriend|girlfriend)`;
+const WHOSE = '(?:my|your|our|his|her|their)';
+const THEM = '(?:me|you|us|him|her|them|someone|anyone)';
+const SELF = '(?:(?:my|your|him|her|one)self|(?:our|your|them)selves)';
+const SUPPLY = '(?:medications?|medicines?|pills?|tablets?|doses?|insulin|inhalers?|epi-?pens?)';
+/** Shared by the rules and by the denials below, so a denial never names a danger the rules miss. */
+const REACTION = '(?:bad |allergic )?reactions?|side[ -]effects?|rash(?:es)?|hives';
+const WEAPON = '(?:guns?|knife|knives|weapons?)';
 
-/** Each rule: the words, and what they mention. Exported so a test can deny every one of them. */
-export const EMERGENCY: [RegExp, string][] = [
+type Rule = [RegExp, string];
+
+/*
+ * The danger lists. Every list is read the same way in the customer's words and in
+ * the staff words they answer. Each rule: the words, and what they mention.
+ */
+const EMERGENCY: Rule[] = [
   [/\bchest\b[^.;!?]{0,40}?\b(?:pains?|pressure|tight(?:ness)?|hurts?|hurting|aches?|squeez\w*|burn\w*)\b|\b(?:pains?|pressure|tight(?:ness)?|hurts?)\b[^.;!?]{0,40}?\bchest\b/i, 'chest pain or tightness'],
   [/\b(?:can ?not|can't|cant|unable|not able|trouble|difficult\w*|hard|struggl\w*|problems?|short\w*|stopped)\b[^.,;!?]{0,25}?\bbreath\w*|\bbreath\w*\b[^.,;!?]{0,12}?\b(?:hard|difficult|trouble|problems?|short|stopped)\b|(?:\bnot|n'?t) breathing\b|\bnot think (?:I|he|she) can breathe\b|\bchoking\b/i, 'trouble breathing'],
-  [/\b(?:throat|tongue|face|lips?|mouth)\b(?:'s)?(?:\s+[\w']+){0,3}\s+(?:clos(?:ed|es|ing)|swell\w*|swollen)\b|\b(?:swelling|swollen)\b(?:\s+\w+){0,2}\s+(?:throat|tongue|face|lips?|mouth)\b|\banaphyla\w*/i, 'swelling of the face or throat'],
+  [/\b(?:throat|tongue|face|lips?|mouth)\b(?:'s)?(?:\s+[\w']+){0,3}\s+(?:clos(?:ed|es|ing)|swell\w*|swollen)\b|\b(?:swelling|swollen)\b(?:\s+\w+){0,2}\s+(?:throat|tongue|face|lips?|mouth)\b|\bthroat\b[^.;!?]{0,40}?\btight\w*|\btight\w* (?:in \w+ )?throat\b|\banaphyla\w*/i, 'swelling or tightness of the face or throat'],
   [/\b(?:overdos(?:e|ed|es|ing)|(?:took|taken|taking|take) too many)\b/i, 'a possible overdose'],
   [/\b(?:strokes?|seizures?|heart attacks?|unconscious|pass(?:ed|es|ing)? out|faint(?:ed|s|ing)?)\b/i, 'a medical emergency'],
-  [/\bbleeding (?:a lot|badly|heavily)\b|\b(?:heavy|severe) bleeding\b/i, 'heavy bleeding'],
-  [/\b(?:face|arm|leg|side)\b(?:'s)?(?:\s+[\w']+){0,3}\s+(?:numb|droop\w*|paraly[sz]ed)\b|\bnumb(?:ness)? (?:in|on) (?:my|one|the)\b|\b(?:face|arm|leg|side)\b (?:is not|isn'?t|will not|won'?t|does not|doesn'?t) (?:moving|move|working|work)\b|\b(?:can ?not|can't|cant) (?:move|feel) (?:my|one)\b|\bslurred\b/i, 'possible stroke signs'],
-  [/\b(?:lost|lose|losing) my (?:child|kids?|son|daughter|baby)\b|\b(?:child|kids?|son|daughter|baby|boy|girl|wife|husband|mother|father|mom|dad)\b(?:'s)?(?: (?:is|are|was|were|has|have|went|gone|been|not|still|isn't|aren't|wasn't|weren't|hasn't|haven't)){0,4} (?:missing|lost)\b(?! (?:his|her|their|my|the|an?)\b)|\b(?:can ?not|can't|cant) find my (?:child|kids?|son|daughter|baby|wife|husband|mother|father|mom|dad)\b(?!'s)/i, 'a missing person'],
-  [/\b(?:kill|hurt) myself\b|\bwant to die\b|\bsuicid\w*/i, 'self-harm'],
-  [/\b(?:call 911|ambulance|emergency)\b/i, 'emergency help'],
-  [/\b(?:attacked|being followed|has a (?:gun|knife))\b/i, 'personal danger'],
+  [/\bbleed(?:s|ing)? (?:a lot|badly|heavily|severely)\b|\b(?:heavy|severe) bleeding\b/i, 'heavy bleeding'],
+  [new RegExp(`\\b(?:face|arm|leg|side)\\b(?:'s)?(?:\\s+[\\w']+){0,3}\\s+(?:numb|droop\\w*|paraly[sz]ed)\\b|\\bnumb(?:ness)? (?:in|on) (?:${WHOSE}|one|the)\\b|\\b(?:face|arm|leg|side)\\b (?:is not|isn'?t|will not|won'?t|does not|doesn'?t) (?:moving|move|working|work)\\b|\\b(?:can ?not|can't|cant) (?:move|feel) (?:${WHOSE}|one)\\b|\\bslurred\\b`, 'i'), 'possible stroke signs'],
+  [new RegExp(`\\b(?:lost|lose|losing) ${WHOSE} (?:child|children|kids?|son|daughter|baby)\\b|\\b${FAMILY}\\b(?:'s)?(?: (?:is|are|was|were|has|have|went|gone|been|not|still|isn't|aren't|wasn't|weren't|hasn't|haven't)){0,4} (?:missing|lost)\\b(?! (?:his|her|their|my|the|an?)\\b)|\\b(?:can ?not|can't|cant) find ${WHOSE} ${FAMILY}\\b(?!'s)`, 'i'), 'a missing person'],
+  [new RegExp(`\\b(?:kill|hurt|harm)(?:ing)? ${SELF}\\b|\\b(?:want|wants|wanted|wanting) to die\\b|\\bsuicid\\w*`, 'i'), 'suicide or hurting oneself'],
+  [/\b(?:(?:call|dial|need) 9-?1-?1|ambulances?|paramedics?|emergenc(?:y|ies))\b/i, 'emergency help'],
+  [new RegExp(`\\battack(?:ed|ing)\\b|\\bbeing followed\\b|\\bfollow(?:ed|ing|s) ${THEM}\\b|\\b(?:has|have|had|got|with|pulled) (?:an? |any )?${WEAPON}\\b`, 'i'), 'personal danger'],
 ];
+const BLEEDING: Rule = [/\bbleed\w*/i, 'pregnancy and bleeding'];
 
-const BLEEDING: [RegExp, string] = [/\bbleed\w*/i, 'pregnancy and bleeding'];
+const RAN_OUT: Rule = [/\b(?:ran|run|running) out\b|\blast (?:pill|dose)\b|(?:\bno|(?:\bnot|n't) have(?: any| enough| more| my)?) (?:\w+ )?(?:pills?|tablets?|doses?|insulin|medicines?|medications?)\b(?! allerg)/i, 'running out, or having none'];
+/** Only in the customer's words: staff write "Take one pill every day." */
+const FEW_LEFT: Rule = [/(?<!\d[.,/-])(?<!\b(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|and)[ -])\b(?:no|zero|one|two|three|[0-3]) (?:\w+ )?(?:pills?|tablets?|doses?)(?: left)?\b/i, 'a small number of pills'];
+const LOW_SUPPLY = new RegExp(`${FEW_LEFT[0].source}|${RAN_OUT[0].source}`, 'i');
+
+const URGENT: Rule[] = [
+  [/\b(?:in|at|to) the (?:hospital|emergency room|ER)\b/i, 'the hospital'],
+  [/\b(?:getting|got|gets) worse\b|\bsevere(?:ly)?\b|\bhigh fevers?\b/i, 'something severe or getting worse'],
+  [new RegExp(`\\b(?:rash(?:es)?|hives|side[ -]effects?|(?:bad|allergic) reactions?)\\b`, 'i'), 'a possible reaction'],
+  [/\bbleed(?:s|ing)?\b/i, 'bleeding'],
+  [new RegExp(`\\b(?:lost|lose|losing) (?:${WHOSE}|the) ${SUPPLY}\\b`, 'i'), 'lost medicine'],
+  [/\b(?:urgent(?:ly)?|immediately)\b/i, 'something urgent'],
+];
+/** Not a danger, so it counts only when the customer says it. */
+const SOON: Rule = [/\b(?:right now|as soon as possible|asap|tonight)\b/i, 'a need for something soon'];
 
 const DENIED = 'The customer says no to a danger word. Read their words below.';
 const WATCHED = 'Has a word that can mean danger. Read their words below.';
+const ASKED = 'Staff used a word that can mean danger. Read the reply below.';
 /** Any other sentence with one of these words still asks staff to look, whatever else it says. */
-const WATCH: [RegExp, string][] = [
-  [/\b(?:swell\w*|swollen|numb\w*|droop\w*|paraly\w*|chok\w*|faint\w*|pass\w* out|seiz\w*|strokes?|overdos\w*|too many|unconscious\w*|suicid\w*|bleed\w*|anaphyla\w*|slurr\w*|breath\w*|heart attacks?|911|ambulances?|guns?|knife|knives|weapons?|attack\w*|followed|worse|severe|rash|hives|(?:hurt|harm|cut)\w*\b[^.;!?]{0,20}?sel(?:f|ves)|kill\w*|die|dying)\b|\bchest\b(?! x-?ray)|\b(?:throat|airway)\b[^.;!?]{0,40}?\b(?:clos|tight)\w*/i, WATCHED],
-  [new RegExp(`\\b${FAMILY}\\b[^.;!?]{0,60}?\\b(?:missing|disappear\\w*|(?:lost|lose)\\b(?! (?:his|her|their|my|the|an?)\\b))|\\b(?:lost|lose|losing|missing)\\b[^.;!?]{0,30}?\\b${FAMILY}\\b`, 'i'), WATCHED],
-  [/\b(?:lost|lose|losing)\b[^.;!?]{0,30}?\b(?:medications?|medicines?|pills|insulin)\b/i, WATCHED],
+const WATCH: Rule[] = [
+  [/\b(?:swell\w*|swollen|numb\w*|droop\w*|paraly\w*|chok\w*|faint\w*|pass\w* out|seiz\w*|strokes?|overdos\w*|too many|unconscious\w*|suicid\w*|bleed\w*|anaphyla\w*|slurr\w*|breath\w*|heart attacks?|9-?1-?1|attack\w*|follow(?:ed|ing) (?:me|you)|worse\w*|danger\w*|unsafe|not safe|threat\w*|abus\w*|assault\w*|rap(?:ed|ist)|reactions?|stalk\w*|poison\w*|kill\w*|die|dying)\b|\bchest\b(?! x-?ray)|\b(?:throat|airway)\b[^.;!?]{0,40}?\bclos\w*/i, WATCHED],
+  [new RegExp(`\\b${WEAPON}\\b|\\b(?:hurt|harm|cut)\\w*\\b[^.;!?]{0,20}?sel(?:f|ves)\\b|\\b(?:hurt|harm|hit|beat)(?:s|ing|ting)? ${THEM}\\b`, 'i'), WATCHED],
+  [new RegExp(`\\b${ANYONE}\\b[^.;!?]{0,60}?\\b(?:missing|disappear\\w*|(?:lost|lose)\\b(?! (?:his|her|their|my|the|an?)\\b))|\\b(?:lost|lose|losing|missing|looking for|(?:not|n't|cant|cannot) find)\\b[^.;!?]{0,30}?\\b${ANYONE}\\b(?!'s)`, 'i'), WATCHED],
+  [new RegExp(`\\b(?:lost|lose|losing|missing|stolen)\\b[^.;!?]{0,30}?\\b${SUPPLY}\\b|\\b${SUPPLY}\\b[^.;!?]{0,30}?\\b(?:lost|missing|stolen)\\b`, 'i'), WATCHED],
 ];
+/** Only in staff words: "Do you have any insulin left?" is worth a look whatever the answer is. */
+const SUPPLY_ASKED = new RegExp(`\\b${SUPPLY}\\b[^.;!?]{0,20}?\\b(?:left|remaining)\\b|\\benough (?:\\w+ )?${SUPPLY}\\b`, 'i');
 
-const LOW_SUPPLY: [RegExp, string] = [/(?<!\d[.,/-])(?<!\b(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|and)[ -])\b(?:no|zero|one|two|three|[0-3]) (?:\w+ )?(?:pills?|tablets?|doses?)(?: left)?\b|\b(?:ran|run|running) out\b|\blast (?:pill|dose)\b|(?:\bno|(?:\bnot|n't) have(?: any| enough| more| my)?) (?:\w+ )?(?:pills?|tablets?|doses?|insulin|medicines?|medications?)\b(?! allerg)/i, 'medicine running out'];
+/** "Can you breathe?" is the other way round: here a yes is good news, and anything else is not. */
+const ABLE = /\b(?:can|could|able to) (?:(?:you|he|she|they|your \w+) )?(?:still )?(?:breathe|(?:move|feel) (?:your|his|her|their|both) (?:\w+ )?(?:arm|leg|face|hand|finger|foot|feet|toe|side|neck)s?)\b|\b(?:are|is) (?:you|he|she|they|your \w+) (?:still )?(?:breathing (?:ok|okay|well|fine|normally)|breathing(?=[?.!]*$)|awake|conscious|safe)\b|\bfeel safe\b/i;
+const NOT_ABLE = 'trouble breathing, moving, staying awake or being safe';
 
-const URGENT: [RegExp, string][] = [
-  [/\b(?:in|at|to) the (?:hospital|emergency room|ER)\b/i, 'the hospital'],
-  [/\b(?:getting|got) worse\b|\bsevere\b|\bhigh fever\b/i, 'a severe or worse symptom'],
-  [/\b(?:rash|hives|side effects?|(?:bad|allergic) reaction)\b/i, 'a possible reaction'],
-  [/\bbleed(?:s|ing)?\b/i, 'bleeding'],
-  [/\blost my (?:medication|medicine|pills|insulin)\b/i, 'lost medicine'],
-  [/\b(?:right now|immediately|urgent(?:ly)?|as soon as possible|asap|tonight)\b/i, 'a need for something soon'],
-];
+/** Exported so a test can try every rule in every direction. */
+export const DANGERS = { EMERGENCY, URGENT: [RAN_OUT, ...URGENT], WATCH };
 
 const MEDICINES =
   'acetaminophen albuterol alprazolam amlodipine amoxicillin aspirin atorvastatin azithromycin benadryl bupropion cetirizine citalopram clonazepam clopidogrel duloxetine eliquis epinephrine epipen escitalopram fluoxetine furosemide gabapentin hydrochlorothiazide hydrocodone ibuprofen insulin levothyroxine lisinopril loratadine losartan meloxicam metformin metoprolol montelukast naproxen omeprazole oxycodone pantoprazole penicillin prednisone rosuvastatin semaglutide sertraline simvastatin tamsulosin tramadol trazodone tylenol warfarin xarelto zoloft'.split(' ');
@@ -112,8 +141,8 @@ const ELSEWHERE = [
 const isElsewhere = (sentence: string) => sentence.length <= 200 && ELSEWHERE.some((pattern) => pattern.test(sentence));
 
 /** Things a customer can plainly say no to. */
-const DENIABLE = `(?:any |an? )?(?:chest (?:pains?|pressure|tightness)|(?:trouble|difficulty|problems?) breathing|seizures?|(?:heavy )?bleeding|high fever|side effects?|(?:bad |allergic )?reactions?|${S})`;
-const DENIAL = whole(`My (?:chest|throat|tongue|face|lips?|mouth|arm|leg) (?:is|are)(?: not|n't) (?:numb|swollen|swelling|closing|drooping|tight|paralyzed)|(?:I (?:do not|don't|dont) have|I have no|I(?: am|'m) not having|No) ${DENIABLE}(?:,? or ${DENIABLE})*(?: (?:right now|now|today|at all))?`);
+const DENIABLE = `(?:any |an? )?(?:chest (?:pains?|pressure|tightness)|(?:trouble|difficulty|problems?) breathing|seizures?|(?:heavy )?bleeding|high fever|${REACTION}|${WEAPON}|emergenc(?:y|ies)|${S})`;
+const DENIAL = whole(`My (?:chest|throat|tongue|face|lips?|mouth|arm|leg) (?:is|are)(?: not|n't) (?:numb|swollen|swelling|closing|drooping|tight|paralyzed)|(?:It|This) (?:is not|isn't) (?:an )?emergency|(?:I (?:do not|don't|dont) have|I (?:have|had) no|I have never had|I(?: am|'m) not having|There (?:is|are) no|No) ${DENIABLE}(?:,? or ${DENIABLE})*(?: (?:right now|now|today|at all))?`);
 const isDenial = (sentence: string) => sentence.length <= 200 && DENIAL.test(sentence);
 
 /** The only sentences left off the card: they ask for nothing. */
@@ -133,8 +162,9 @@ const TOPICS: [string, RegExp][] = [
   ['Trip', /\b(?:trains?|bus|buses|platforms?|gates?|tickets?|tracks?|stations?|arrive)\b/i],
   ['Contact', /\b(?:text|e-?mail|call|phone) me\b/i],
 ];
+const isDanger = (text: string) => [...EMERGENCY, RAN_OUT, ...URGENT, ...WATCH].some(([pattern]) => pattern.test(text));
 const topicOf = (sentence: string) =>
-  TOPICS.find(([, pattern]) => pattern.test(sentence))?.[0] ?? ([...EMERGENCY, ...WATCH].some(([pattern]) => pattern.test(sentence)) ? 'Danger word' : 'Customer says');
+  TOPICS.find(([, pattern]) => pattern.test(sentence))?.[0] ?? (isDanger(sentence) ? 'Danger word' : 'Customer says');
 
 /** Phones type curly apostrophes and hidden characters. The rules, and staff, see plain ones. */
 export const plain = (text: string): string =>
@@ -154,20 +184,21 @@ const DOB: [string, RegExp] = ['What is your date of birth?', /\b(?:born|birthda
 
 const INTENTS: Record<Place, Intent[]> = {
   pharmacy: [
-    { id: 'reaction', label: 'Reaction or side effect', match: /\b(?:reaction|side effects?|rash|hives)\b/i, ask: [['When did it start?', /\b(?:since|for|ago|yesterday|today)\b/i], NAME, DOB], checklist: ['Get the pharmacist now', 'Ask which medicine and when it was taken'] },
-    { id: 'refill', label: 'Prescription refill', match: /\b(?:refill|running out|ran out|pills? left|more (?:pills|medicine|medication)|(?:no|zero) (?:more )?pills)\b/i, despiteNot: LOW_SUPPLY[0], ask: [NAME, DOB, ['How many milligrams is it?', new RegExp(DOSE, 'i')]], checklist: ['Find the prescription and refills left', 'Show the pickup time in writing'] },
-    { id: 'pickup', label: 'Prescription pickup', match: /\b(?:pick ?up|picking up|ready)\b/i, ask: [NAME, DOB], checklist: ['Find the order', 'Show the price in writing'] },
+    { id: 'reaction', label: 'Reaction or side effect', match: new RegExp(`\\b(?:${REACTION})\\b`, 'i'), ask: [['When did it start?', /\b(?:since|for|ago|yesterday|today)\b/i], NAME, DOB], checklist: ['Get the pharmacist now', 'Ask which medicine and when it was taken'] },
+    { id: 'refill', label: 'Refill or supply', match: /\b(?:refill|running out|ran out|pills? left|more (?:pills|medicine|medication)|(?:no|zero) (?:more )?pills)\b/i, despiteNot: LOW_SUPPLY, ask: [NAME, DOB, ['How many milligrams is it?', new RegExp(DOSE, 'i')]], checklist: ['Find the prescription and refills left', 'Show the pickup time in writing'] },
+    { id: 'pickup', label: 'Pickup or order', match: /\b(?:pick ?up|picking up|(?:is|are|be) (?:\w+ ){0,3}ready|ready (?:yet|for))\b/i, ask: [NAME, DOB], checklist: ['Find the order', 'Show the price in writing'] },
     { id: 'cost', label: 'Cost or insurance', match: /\b(?:cost|price|insurance|copay|expensive|pay)\b/i, ask: [['Can you show me your insurance card?', /\binsurance card\b/i]], checklist: ['Show the price in writing', 'Check for a cheaper generic'] },
     { id: 'medicine-question', label: 'Question about a medicine', match: /\b(?:how (?:many|often|much)|take (?:it|this)|safe|(?:take|mix)\b.{0,80}?\btogether|with food)\b/i, ask: [['Which medicine is it?', new RegExp(`\\b${M}\\b`, 'i')]], checklist: ['Get the pharmacist', 'Write the instructions down'] },
   ],
   clinic: [
-    { id: 'check-in', label: 'Check in for an appointment', match: /\b(?:appointment|check(?:ing)? in|here to see)\b/i, ask: [NAME, DOB], checklist: ['Find the appointment', 'Agree how to get their attention: do not call out the name'] },
+    // The titles stay neutral: "I need an appointment" and "I missed my appointment" are not a check-in.
+    { id: 'reschedule', label: 'Appointment change', match: /\b(?:re-?schedul\w*|postpone)\b|\b(?:cancel\w*|change|move|miss(?:ed)?|late for)\b[^.;!?]{0,30}?\b(?:appointments?|visits?)\b|\bappointments?\b[^.;!?]{0,30}?\bcancel\w*|\banother (?:day|time)\b/i, ask: [['Do you want a new day or time?', /\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b/i], NAME, DOB], checklist: ['Read what they want to do with the appointment', 'If they want a new time, offer two in writing and ask if they want an interpreter for it'] },
+    { id: 'appointment', label: 'Appointment', match: /\b(?:appointments?|check(?:ing)? in|here to see)\b/i, ask: [NAME, DOB], checklist: ['Look up their appointments', 'Agree how to get their attention: do not call out the name'] },
     { id: 'symptom', label: 'Symptom or pain', match: /\b(?:pain|hurts?|sick|fever|dizzy|rash|bleeding|breathe|breathing|cough|tight)\b/i, despiteNot: /\b(?:can ?not|can't|cant) breathe\b/i, ask: [['When did it start?', /\b(?:since|for|ago|yesterday|today)\b/i], NAME, DOB], checklist: ['Tell a nurse about the symptom'] },
-    { id: 'results', label: 'Test results', match: /\b(?:results?|blood test|x-?ray|scan)\b/i, ask: [NAME, DOB], checklist: ['Check whether results are released', 'Offer printed results'] },
-    { id: 'reschedule', label: 'Change an appointment', match: /\b(?:reschedule|cancel|change my|another (?:day|time))\b/i, ask: [['Which day is best for you?', /\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b/i]], checklist: ['Offer two times in writing', 'Ask if they want an interpreter for the new time'] },
+    { id: 'results', label: 'Tests and results', match: /\b(?:results?|blood test|x-?ray|scan)\b/i, ask: [NAME, DOB], checklist: ['Check whether results are released', 'Offer printed results'] },
   ],
   transit: [
-    { id: 'disruption', label: 'Canceled, delayed or missed trip', match: /\b(?:cancel\w*|delay\w*|missed|late|announcement)\b/i, ask: [['Can you show me your ticket?', /\bticket\b/i]], checklist: ['Find the next connection', 'Write down the platform and time', 'Warn them in person if it changes: announcements are audio only'] },
+    { id: 'disruption', label: 'Trip change, delay or announcement', match: /\b(?:cancel\w*|delay\w*|missed|late|announcement)\b/i, ask: [['Can you show me your ticket?', /\bticket\b/i]], checklist: ['Find the next connection', 'Write down the platform and time', 'Warn them in person if it changes: announcements are audio only'] },
     { id: 'directions', label: 'Finding the way', match: /\b(?:where|which (?:platform|track|gate|bus|train)|how do I get)\b/i, ask: [['Where do you want to go?', /\bto [A-Z]/]], checklist: ['Walk them there or draw the way'] },
     { id: 'lost', label: 'Lost item or person', match: /\b(?:lost|missing|left my|forgot|stolen)\b/i, ask: [['What does it look like?', /\b(?:black|blue|red|green|white|brown|small|big)\b/i]], checklist: ['File a lost report', 'Ask how to reach them: text, email or video phone'] },
     { id: 'ticket', label: 'Tickets and fares', match: /\b(?:ticket|fare|pass|refund)\b/i, ask: [['Where do you want to go?', /\bto [A-Z]/]], checklist: ['Show the price in writing'] },
@@ -217,7 +248,7 @@ const topicsOf = (text: string) =>
   (text.toLowerCase().match(/[\p{L}\d]{4,}/gu) ?? []).filter((word) => !SMALL_WORDS.has(word)).map((word) => word.slice(0, 6));
 
 /** Staff in a hurry type "Chest pain" and wait for a yes. */
-export const namesDanger = (text: string) => [...EMERGENCY, BLEEDING].some(([pattern]) => pattern.test(plain(text)));
+export const namesDanger = (text: string) => isDanger(plain(text)) || ABLE.test(plain(text)) || SUPPLY_ASKED.test(plain(text));
 
 /** One message the signer approved, with what staff said since the customer's last answer. */
 export interface Turn {
@@ -285,22 +316,30 @@ export function buildIntake(said: string | Turn[], place: Place): Intake {
   const find = (rules: [RegExp, string][], level: Urgency, among: (from: number) => boolean, texts = sentences, says = 'Mentions'): Intake['urgency'] | null => {
     for (const [from, text] of texts.entries()) {
       const rule = among(from) && rules.find(([pattern]) => pattern.test(text));
-      if (rule) return { level, reason: rule[1] === WATCHED || rule[1] === DENIED ? rule[1] : `${says} ${rule[1]}`, from };
+      if (rule) return { level, reason: [WATCHED, DENIED, ASKED].includes(rule[1]) ? rule[1] : `${says} ${rule[1]}`, from };
     }
     return null;
   };
   // Any answer but a plain "No" to "Do you have chest pain?" is about chest pain.
   const asked = spoken.map(({ question }) => question ?? '');
-  const emergencies = /\bpregnan/i.test(message) ? [...EMERGENCY, BLEEDING] : EMERGENCY;
-  const doubts = (rules: [RegExp, string][]) => rules.map(([pattern]): [RegExp, string] => [pattern, DENIED]);
+  const refused = (from: number) => saysNo[from]! && cleared[from]!;
+  const pregnant = /\bpregnan/i.test(message) || asked.some((question, from) => /\bpregnan/i.test(question) && !saysNo[from]);
+  const emergencies = pregnant ? [...EMERGENCY, BLEEDING] : EMERGENCY;
+  // "This can cause a rash." is advice. Only a yes to it, or a real question, makes it urgent.
+  const urgent = [RAN_OUT, ...URGENT];
+  const doubts = (rules: Rule[]) => rules.map(([pattern]): Rule => [pattern, DENIED]);
+  const STAFF = 'Replied to staff about';
   const urgency: Intake['urgency'] =
     find(emergencies, 'emergency', (from) => !denied[from]) ??
-    find(emergencies, 'emergency', (from) => !(saysNo[from] && cleared[from]), asked, 'Answered a question about') ??
-    find([LOW_SUPPLY], 'urgent', () => true) ??
-    find(URGENT, 'urgent', (from) => !denied[from]) ??
-    find(doubts([...emergencies, ...URGENT]), 'check', () => true) ??
-    find(doubts(emergencies), 'check', () => true, asked) ??
+    find([[ABLE, NOT_ABLE]], 'emergency', (from) => !PLAIN_YES.test(sentences[from]!), asked, STAFF) ??
+    find(emergencies, 'emergency', (from) => !refused(from), asked, STAFF) ??
+    find([RAN_OUT, FEW_LEFT], 'urgent', () => true) ??
+    find([...URGENT, SOON], 'urgent', (from) => !denied[from]) ??
+    find(urgent, 'urgent', (from) => !refused(from) && (asked[from]!.includes('?') || PLAIN_YES.test(sentences[from]!)), asked, STAFF) ??
+    find(doubts([...emergencies, ...urgent]), 'check', () => true) ??
+    find(doubts([...emergencies, ...urgent]), 'check', refused, asked) ??
     find(WATCH, 'check', () => true) ??
+    find([...urgent.map(([pattern]) => pattern), ...WATCH.map(([pattern]) => pattern), SUPPLY_ASKED, ABLE].map((pattern): Rule => [pattern, ASKED]), 'check', () => true, asked) ??
     { level: 'routine', reason: 'No danger words found. Please read the message.', from: null };
 
   const details = spoken.flatMap(({ quote, sentence, staff }, from): Detail[] => {

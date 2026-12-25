@@ -38,7 +38,7 @@ it('demo: sample, check, approve, reply, answer', async () => {
   expect(document.activeElement).toBe(screen.getByRole('button', { name: /fix line 3/i }));
   await user.click(screen.getByRole('button', { name: 'Yes, show staff' }));
 
-  expect(staff().getByRole('heading', { name: 'Prescription refill' })).toBeTruthy();
+  expect(staff().getByRole('heading', { name: 'Refill or supply' })).toBeTruthy();
   expect(staff().getByText(/pill left/, { selector: 'q' })).toBeTruthy();
   await user.type(staff().getByRole('textbox'), 'We will call your name.');
   expect(staff().getByText(/relies on hearing/)).toBeTruthy();
@@ -51,7 +51,7 @@ it('demo: sample, check, approve, reply, answer', async () => {
   // The second screen gets the reply and nothing the customer said.
   expect(sent.join()).toContain('ready in 20 minutes');
   expect(sent.join()).not.toMatch(/lisinopril|penicillin|entries/);
-  expect(staff().getByRole('heading', { name: 'Prescription refill' })).toBeTruthy();
+  expect(staff().getByRole('heading', { name: 'Refill or supply' })).toBeTruthy();
 }, 20_000);
 
 it('demo: says so instead of inventing a translation for a real clip', async () => {

@@ -33,7 +33,7 @@ Turns are shown with a pulsing edge, never a sound. "I want an interpreter" and 
 Everything. SignDesk was started from an empty folder during the Submission Period. New work:
 
 - The signer-approves-first flow, with line-by-line fixes that can go back to Sign-Speak as feedback.
-- Rules that turn approved ASL translations into an intake card for three places. It quotes the customer word for word, so a correction never leaves a wrong fact behind. A danger word the rules know always raises an alert.
+- Rules that turn approved ASL translations into an intake card for three places. It quotes the customer word for word, so a correction never leaves a wrong fact behind. A danger word on the rules' lists always raises an alert.
 - A reply composer that warns about hearing assumptions, jargon and long sentences.
 - A typed Sign-Speak client that runs through our server, straight from the browser, or against a simulator.
 - A camera recorder with a framing guide, a low-light warning and a visual countdown.

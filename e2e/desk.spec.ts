@@ -29,7 +29,7 @@ test('one click from landing to a request card, then a giant reply', async ({ pa
   await page.screenshot({ path: info.outputPath('2-confirm.png'), fullPage: true });
 
   await page.getByRole('button', { name: 'Yes, show staff' }).click();
-  await expect(staff(page).getByRole('heading', { name: 'Prescription refill' })).toBeInViewport();
+  await expect(staff(page).getByRole('heading', { name: 'Refill or supply' })).toBeInViewport();
   await check(page);
   await page.screenshot({ path: info.outputPath('3-card.png'), fullPage: true });
 
@@ -56,7 +56,7 @@ test('one click from landing to a request card, then a giant reply', async ({ pa
 
 test('every scenario and card works', async ({ page }, info) => {
   await page.goto('/');
-  for (const [name, heading] of [['Check in with a symptom', 'Check in for an appointment'], ['Missed the announcement', 'Canceled, delayed or missed trip']] as const) {
+  for (const [name, heading] of [['Check in with a symptom', 'Appointment'], ['Missed the announcement', 'Trip change, delay or announcement']] as const) {
     await page.getByRole('button', { name: new RegExp(name) }).click();
     await page.getByRole('button', { name: 'Yes, show staff' }).click();
     await expect(staff(page).getByRole('heading', { name: heading })).toBeVisible();

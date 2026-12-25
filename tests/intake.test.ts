@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildIntake, checkReply, EMERGENCY, criticalParts, splitSentences } from '../shared/intake.ts';
+import { buildIntake, checkReply, namesDanger, criticalParts, DANGERS as RULES, splitSentences } from '../shared/intake.ts';
 import { SCENARIOS, type Place } from '../shared/scenarios.ts';
 
 const card = (text: string, place: Place = 'clinic') => buildIntake(text, place);
@@ -24,7 +24,7 @@ describe('bundled scenarios', () => {
   });
   it('clinic intake', () => {
     const intake = byId('clinic-intake');
-    expect(intake.intent.id).toBe('check-in');
+    expect(intake.intent.id).toBe('appointment');
     expect(intake.urgency).toMatchObject({ level: 'emergency', reason: 'Mentions chest pain or tightness', from: 1 });
     expect(intake.details.map((d) => `${d.label}: ${d.value}`)).toEqual([
       'Appointment: I have an appointment at 2:30 with Dr. Rivera.', 'Health: My chest has felt tight for three days.', 'Health: I do not have a fever.', 'Medicine: I take metformin.', 'Interpreter: I want an ASL interpreter for the visit.',
@@ -107,7 +107,7 @@ describe('danger words', () => {
   const TURNS = ['S A not R.', "S isn't R.", 'S isn\u2019t R.', 'S A never R.', 'S A no longer R.', 'S A not really R.', 'S A not getting R.', 'I do not think S A R.', 'It is not true that S A R.', 'S A R? No.', 'S did not say S A R.', 'S does not have R.', "S doesn't have R.", 'S has no R.'];
   it('has a denied example for every emergency rule', () => {
     const said = [...DANGERS, ...CLAUSES.map((clause) => clause.join(' '))];
-    for (const [pattern, name] of EMERGENCY) expect(said.some((text) => pattern.test(text)), name).toBe(true);
+    for (const [pattern, name] of RULES.EMERGENCY) expect(said.some((text) => pattern.test(text)), name).toBe(true);
   });
   it.each(CLAUSES)('no wording of a denial hides: %s %s %s', (subject, verb, rest) => {
     for (const turn of TURNS) {
@@ -126,6 +126,61 @@ describe('danger words', () => {
     'My throat is really not swelling.', "My child hasn't gone missing.", "My child wasn't missing.", "I didn't faint.", "I didn't lose my son.", "I'm not suicidal.", "She hasn't been bleeding.", 'I did not pass out.', "I didn't choke.",
   ])('no wording of a denial hides: %s', (text) => expect(level(text)).not.toBe('routine'));
   it.each(["My arm's numb.", "My throat's swelling.", 'I do not have chest pain. I take metformin. Oops, yes I do.'])('flags: %s', (text) => expect(level(text)).toBe('emergency'));
+});
+
+/** Every danger rule, as staff would ask about it. A test below checks that no rule is left out. */
+const ASKED: [string, string][] = [
+  ...['Do you have chest pain?', 'Is your chest tight?', 'Do you have trouble breathing?', 'Are you choking?', 'Is your throat tight?', 'Is your throat closing?', 'Is your tongue swelling?', 'Did you overdose?', 'Did you take too many pills?',
+    'Did you faint?', 'Have you had a seizure?', 'Is he unconscious?', 'Are you bleeding badly?', 'Is your arm numb?', 'Is your speech slurred?', 'Did you lose your child?', 'Is your son missing?', 'Is your sister lost?',
+    'Do you want to kill yourself?', 'Do you want to hurt yourself?', 'Are you hurting yourself?', 'Do you want to die?', 'Are you suicidal?', 'Is it an emergency?', 'Do you need an ambulance?', 'Should I call 911?', 'Should I call 9-1-1?',
+    'Does he have a gun?', 'Do you have a knife?', 'Is anyone attacking you?', 'Is someone following you?', 'Are you being followed?'].map((question): [string, string] => [question, 'emergency']),
+  ...['Were you in the hospital?', 'Is the pain getting worse?', 'Is it severe?', 'Do you have a high fever?', 'Do you have a rash?', 'Do you have hives?', 'Any side effects?', 'Any side-effects?', 'Have you had an allergic reaction?', 'Are you bleeding?',
+    'Did you lose your insulin?', 'Did you lose your medicine?', 'Did you run out of insulin?', 'Is it urgent?'].map((question): [string, string] => [question, 'urgent']),
+  ...['Any swelling?', 'Is your tongue numb?', 'Are you in danger?', 'Did someone hurt you?', 'Is there a weapon?', 'Is your uncle missing?', 'Are your pills missing?', 'Do you have any insulin left?', 'Do you have enough pills?', 'Can you breathe?', 'Are you breathing okay?', 'Is he awake?', 'Are you safe?', 'Do you feel safe?', 'Can you move your arm?'].map((question): [string, string] => [question, 'check']),
+];
+describe('a danger in the staff words', () => {
+  const reply = (question: string, text: string) => buildIntake([{ text: 'My foot hurts.' }, { text, staff: question, question }], 'clinic').urgency.level;
+  it('has an example for every rule', () => {
+    for (const [pattern, name] of [...RULES.EMERGENCY, ...RULES.URGENT, ...RULES.WATCH]) expect(ASKED.some(([question]) => pattern.test(question)), `${name} ${pattern}`).toBe(true);
+  });
+  it.each(ASKED)('%s Yes gives %s', (question, level) => {
+    expect(namesDanger(question)).toBe(true);
+    for (const yes of ['Yes', 'Yes.', 'Yes, please.']) expect(reply(question, yes), yes).toBe(level);
+  });
+  it.each(ASKED)('%s No never gives No alert', (question) => {
+    for (const no of ['No', 'No.', 'Nope.', 'No, thank you.']) expect(reply(question, no), no).not.toBe('routine');
+    for (const other of ['A little.', 'I think so.', 'Since Monday.', 'Thank you.']) expect(reply(question, other), other).not.toBe('routine');
+  });
+  it.each(['Can you breathe?', 'Are you breathing okay?', 'Is he awake?', 'Are you safe?', 'Can you move your arm?'])('hears a no, or anything short of a yes, as bad news: %s', (question) => {
+    for (const answer of ['No', 'Not really.', 'A little.']) expect(reply(question, answer), answer).toBe('emergency');
+  });
+  it('knows which staff words are only advice', () => {
+    expect(reply('This can cause a rash.', 'Okay.')).toBe('check');
+    expect(reply('Take one pill every day.', 'Okay.')).toBe('routine');
+    expect(reply('It will be ready tonight.', 'Thank you.')).toBe('routine');
+    expect(reply('Can you move your bag?', 'No')).toBe('routine');
+  });
+});
+
+describe('the same danger words in every form', () => {
+  const TERMS = ['chest pain', 'chest pains', 'chest pressure', 'chest tightness', 'trouble breathing', 'difficulty breathing', 'problems breathing', 'a seizure', 'seizures', 'bleeding', 'heavy bleeding', 'a high fever', 'side effects', 'side-effects', 'a side effect', 'a reaction', 'reactions', 'a bad reaction', 'bad reactions', 'an allergic reaction', 'allergic reactions', 'a rash', 'rashes', 'hives', 'swelling', 'a gun', 'guns', 'a knife', 'weapons', 'an emergency', 'emergencies'];
+  it.each(TERMS)('%s, said or denied', (term) => {
+    const bare = term.replace(/^an? /, '');
+    for (const text of [`I do not have ${term}.`, `I don\u2019t have ${term}.`, `I have never had any ${bare}.`, `No ${bare}.`, `I have no ${bare}.`, `I get no ${bare} from it.`, `There are no ${bare}.`, `I had ${term}.`, `I have ${term} now.`]) {
+      expect(level(text), text).not.toBe('routine');
+    }
+  });
+  it.each(['Someone is following me.', 'Please call 9-1-1.', 'He has a weapon.', 'I am hurting myself.'])('emergency: %s', (text) => expect(level(text)).toBe('emergency'));
+  it.each(['My stomach hurts severely.', 'I am severely allergic to penicillin.', 'I had two allergic reactions.', 'I have rashes on my arms.'])('urgent: %s', (text) => expect(level(text)).toBe('urgent'));
+  it.each(['My insulin was not lost.', 'My uncle is not missing.', 'I do not have allergic reactions.', 'I have no emergencies.', 'This is not an emergency.', 'I do not have a gun.', 'I am in danger.'])('check: %s', (text) => expect(level(text)).toBe('check'));
+});
+
+it.each([
+  ['I need to cancel my appointment.', 'Appointment change'], ['I need to reschedule my appointment.', 'Appointment change'], ['I want to change my appointment to Friday.', 'Appointment change'], ['I missed my appointment.', 'Appointment change'], ['My appointment was canceled.', 'Appointment change'],
+  ['I need an appointment.', 'Appointment'], ['I have an appointment at 2:30.', 'Appointment'], ['I am here to check in.', 'Appointment'], ['I need to change my address.', 'General request'],
+])('gives a visit a title that claims nothing more: %s', (text, title) => {
+  expect(card(text).intent.label).toBe(title);
+  expect(card(text).checklist.join()).not.toMatch(/Check in|Find the appointment/);
 });
 
 describe('the card only repeats the customer', () => {

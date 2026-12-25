@@ -181,7 +181,7 @@ describe('replies next to everything staff said', () => {
     expect(read(typed('I do not have chest pain.'), staff('Does it hurt right now?'), lost).urgency.level).toBe('check');
   });
   it('gives the context to the answer, not to the greeting before it', () => {
-    expect(read(staff('Do you have chest pain?'), typed('Hi. Yes.'))).toMatchObject({ urgency: { level: 'emergency', reason: 'Answered a question about chest pain or tightness' }, lines: ['Reply to "Do you have chest pain?": Yes.'] });
+    expect(read(staff('Do you have chest pain?'), typed('Hi. Yes.'))).toMatchObject({ urgency: { level: 'emergency', reason: 'Replied to staff about chest pain or tightness' }, lines: ['Reply to "Do you have chest pain?": Yes.'] });
     expect(read(staff('Do you have chest pain?'), typed('Hi. No.')).urgency.level).toBe('check');
   });
   it('sees a danger staff name, however long the sentence', () => {
