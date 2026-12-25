@@ -133,9 +133,20 @@ it('a held key acts once and does not keep the visit', () => {
     pass(MINUTE / 2);
     expect(key('Enter', true).defaultPrevented).toBe(true);
     expect(key('Escape', true).defaultPrevented).toBe(true);
+    expect(key(' ', true).defaultPrevented).toBe(true);
     expect(key('a', true).defaultPrevented).toBe(false);
   }
   expect(erase).toHaveBeenCalledTimes(1);
+});
+
+it.each([['textarea', '', false], ['input', 'text', false], ['input', 'password', false], ['input', 'checkbox', true]])('a held Space in a %s %s: dropped is %s', (tag, type, dropped) => {
+  start();
+  const field = document.body.appendChild(document.createElement(tag));
+  if (type) field.setAttribute('type', type);
+  const event = new KeyboardEvent('keydown', { key: ' ', repeat: true, bubbles: true, cancelable: true });
+  act(() => void field.dispatchEvent(event));
+  expect(event.defaultPrevented).toBe(dropped);
+  field.remove();
 });
 
 it('a person who comes back in time keeps the visit for six more minutes', () => {

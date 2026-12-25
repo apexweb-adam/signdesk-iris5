@@ -6,6 +6,12 @@ const LIMIT_MS = QUIET_MS + WARNING_S * 1000;
 /** The warning stays this long after the answer, so a double tap does not reach what is under it. */
 const LEAVE_MS = 300;
 
+const TEXT_FIELD = 'textarea, input:not([type=checkbox], [type=radio], [type=file])';
+
+/** Keys that press a button or close a dialog. In a text field, Space is a letter. */
+const acts = ({ key, target }: KeyboardEvent) =>
+  key === 'Enter' || key === 'Escape' || (key === ' ' && !(target instanceof Element && target.matches(TEXT_FIELD)));
+
 /** A shared kiosk must not show one visitor's health details to the next. */
 export function useIdleReset(enabled: boolean, onReset: () => void) {
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
@@ -67,7 +73,7 @@ export function useIdleReset(enabled: boolean, onReset: () => void) {
     const onKey = (event: KeyboardEvent) => {
       if (event.repeat) {
         // One press, one action: a held key must not go on to the next screen, or keep an empty kiosk awake.
-        if (event.key === 'Enter' || event.key === 'Escape') drop(event);
+        if (acts(event)) drop(event);
         return;
       }
       if (!enabled) return;

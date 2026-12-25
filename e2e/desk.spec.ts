@@ -213,6 +213,48 @@ test('a switch or screen reader answers the warning and is never locked out', as
   await expect(staff(page).getByRole('article', { name: 'Request card' })).toHaveClass(/emergency/);
 });
 
+/** Longer than the repeat delay of a keyboard. */
+async function holdSpace(page: Page) {
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.down('Space');
+    await page.waitForTimeout(120);
+  }
+  await page.keyboard.up('Space');
+}
+
+test('a held second Space on the warning does not send the last reply again', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await page.getByRole('button', { name: /Refill before it runs out/ }).click();
+  await page.getByRole('button', { name: 'Yes, show staff' }).click();
+  const reply = staff(page).getByRole('button', { name: /ready in 20 minutes/ });
+  await reply.click();
+  await expect(page.getByText('Conversation (2)')).toBeVisible();
+  await reply.focus();
+  await page.clock.fastForward('05:30');
+  await expect(page.getByRole('button', { name: 'I am still here' })).toBeFocused();
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(100);
+  await holdSpace(page);
+  await expect(page.locator('dialog.idle')).toHaveCount(0);
+  await expect(reply).toBeFocused();
+  await page.waitForTimeout(300);
+  await expect(page.getByText('Conversation (2)')).toBeVisible();
+});
+
+test('a held Space that wakes an overdue kiosk presses nothing on the fresh screen', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await page.getByRole('button', { name: /Refill before it runs out/ }).click();
+  await page.getByRole('button', { name: 'Yes, show staff' }).click();
+  await expect(page.getByText('lisinopril').first()).toBeVisible();
+  await page.getByRole('button', { name: 'API inspector' }).focus();
+  await page.clock.setFixedTime(await page.evaluate(() => Date.now() + 7 * 60_000));
+  await holdSpace(page);
+  await expect(page.getByText('lisinopril')).toHaveCount(0);
+  await expect(page.getByText('No calls yet.')).toHaveCount(0);
+});
+
 test('demo mode never invents a translation for a camera clip', async ({ page }, info) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Use the camera' }).click();
