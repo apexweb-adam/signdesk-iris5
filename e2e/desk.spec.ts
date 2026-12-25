@@ -93,7 +93,8 @@ test('a rejected translation is erased when nobody stays', async ({ page }) => {
   await expect(page.getByText('No calls yet.')).toBeVisible();
 });
 
-test('the erase warning shows above a full-screen reply, and its button presses nothing else', async ({ page }) => {
+test('the erase warning shows above a full-screen reply, and no press goes through it', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
   await page.clock.install();
   await page.goto('/');
   await page.getByRole('button', { name: /Refill before it runs out/ }).click();
@@ -102,26 +103,71 @@ test('the erase warning shows above a full-screen reply, and its button presses 
   await page.evaluate(() => {
     const pressed: string[] = [];
     Object.assign(window, { pressed });
-    addEventListener('click', ({ target }) => pressed.push((target as Element).closest('button')?.textContent ?? ''), true);
+    addEventListener('click', ({ target }) => pressed.push((target as Element).closest('button')?.textContent ?? 'no button'), true);
   });
-  const pressed = () => page.evaluate(() => (window as unknown as { pressed: string[] }).pressed);
+  const pressed = () => page.evaluate(() => (window as unknown as { pressed: string[] }).pressed.splice(0));
   const still = page.getByRole('button', { name: 'I am still here' });
+  const warn = async () => {
+    await page.clock.fastForward('05:30');
+    await expect(still).toBeFocused();
+  };
+  // Longer than the one-second countdown step, so a step always falls inside the press.
+  const longPress = async (x: number, y: number) => {
+    if (!phone) {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.waitForTimeout(1200);
+      await page.mouse.up();
+      return;
+    }
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await page.waitForTimeout(1200);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const middle = async () => {
+    const box = (await still.boundingBox())!;
+    return [box.x + box.width * 0.75, box.y + box.height / 2] as const;
+  };
 
-  await page.clock.fastForward('05:30');
+  await warn();
   await still.click();
   await expect(still).toHaveCount(0);
   expect(await pressed()).toEqual(['I am still here']);
+  // The bar covers the customer's own buttons, Emergency among them.
+  await warn();
+  const { height } = page.viewportSize()!;
+  await longPress(phone ? 76 : 125, height - 60);
+  await expect(still).toHaveCount(0);
+  expect((await pressed()).filter((name) => !['I am still here', 'no button'].includes(name))).toEqual([]);
 
   await customer(page).getByRole('button', { name: 'Show full screen' }).click();
   const inReply = page.getByRole('button', { name: 'Turn around' });
   await expect(inReply).toBeFocused();
-  await page.clock.fastForward('05:30');
-  await expect(still).toBeFocused();
+  await pressed();
+  await warn();
   await check(page);
-  await still.press('Enter');
+  await longPress(...await middle());
   await expect(still).toHaveCount(0);
-  await expect(inReply).toBeFocused();
-  expect(await pressed()).toEqual(['I am still here', 'Show full screen', 'I am still here']);
+  // Held keys repeat, and the focus goes back to the button below.
+  for (const key of ['Enter', 'Space', 'Escape']) {
+    await warn();
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.down(key);
+      await page.waitForTimeout(350);
+    }
+    await expect(still).toBeVisible();
+    await page.keyboard.up(key);
+    await expect(still).toHaveCount(0);
+    await expect(inReply).toBeFocused();
+  }
+  expect((await pressed()).filter((name) => name !== 'I am still here')).toEqual([]);
+  // Back on Android closes the dialog without a key.
+  await warn();
+  await page.evaluate(() => document.querySelector<HTMLDialogElement>('dialog.idle')!.close());
+  await expect(still).toHaveCount(0);
+  await page.clock.fastForward('05:00');
+  await expect(inReply).toBeVisible();
 
   await page.clock.fastForward('06:30');
   await expect(page.getByText('lisinopril')).toHaveCount(0);

@@ -28,15 +28,50 @@ it.each(['pointerdown', 'keydown', 'wheel', 'touchmove'])('%s after a sleep past
   expect(hook.result.current.secondsLeft).toBeNull();
 });
 
-it('the warning goes away after any input, but not within the same press', () => {
+it('the touch that erases an overdue visit presses nothing on the fresh screen, and the next one does', () => {
+  const { erase } = start();
+  const press = vi.fn();
+  const button = document.body.appendChild(document.createElement('button'));
+  button.addEventListener('click', press);
+  sleep(6 * MINUTE);
+  input('pointerdown');
+  act(() => button.click());
+  expect(press).not.toHaveBeenCalled();
+  input('pointerdown');
+  act(() => button.click());
+  expect(press).toHaveBeenCalledTimes(1);
+  // A screen reader sends only the click: it erases and stops there, and the one after it works.
+  sleep(6 * MINUTE);
+  act(() => button.click());
+  expect(erase).toHaveBeenCalledTimes(2);
+  expect(press).toHaveBeenCalledTimes(1);
+  act(() => button.click());
+  expect(press).toHaveBeenCalledTimes(2);
+  button.remove();
+});
+
+it.each([['pointerdown', 'pointerup'], ['pointerdown', 'pointercancel'], ['keydown', 'keyup']])('the warning stays from %s until just after %s', (down, up) => {
   const { erase, hook } = start();
   act(() => void vi.advanceTimersByTime(5 * MINUTE + 30_000));
   expect(hook.result.current.secondsLeft).toBe(30);
-  input('pointerdown');
+  input(down);
+  input('touchmove');
+  act(() => void vi.advanceTimersByTime(5000));
   expect(hook.result.current.secondsLeft).toBe(30);
-  act(() => void vi.advanceTimersByTime(1000));
+  input(up);
+  act(() => void vi.advanceTimersByTime(299));
+  expect(hook.result.current.secondsLeft).toBe(30);
+  act(() => void vi.advanceTimersByTime(1));
   expect(hook.result.current.secondsLeft).toBeNull();
   expect(erase).not.toHaveBeenCalled();
+});
+
+it('a press that never ends does not keep the visit', () => {
+  const { erase } = start();
+  act(() => void vi.advanceTimersByTime(5 * MINUTE + 30_000));
+  input('pointerdown');
+  act(() => void vi.advanceTimersByTime(6 * MINUTE + 1000));
+  expect(erase).toHaveBeenCalled();
 });
 
 it('a person who comes back in time keeps the visit for six more minutes', () => {

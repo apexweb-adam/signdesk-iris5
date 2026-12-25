@@ -180,7 +180,7 @@ export function App() {
         </main>
         <Inspector open={inspectorOpen} onClose={closeInspector} exchanges={api.exchanges} live={live} direct={api.direct} />
         {keyOpen && <KeyDialog api={api} onClose={() => setKeyOpen(false)} />}
-        {idle.secondsLeft !== null && <IdleWarning secondsLeft={idle.secondsLeft} onStay={idle.stay} />}
+        {idle.secondsLeft !== null && <IdleWarning secondsLeft={idle.secondsLeft} onPresent={idle.present} />}
       </div>
       <Transcript entries={session.entries} place={session.place} />
     </>

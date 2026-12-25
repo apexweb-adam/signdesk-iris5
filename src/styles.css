@@ -245,7 +245,7 @@ dialog::backdrop { background: rgb(11 14 20 / 0.8); }
 .ok { font-weight: 700; }
 .bad { font-weight: 700; color: #ffb3b8; }
 .idle::backdrop { background: none; }
-.idle { inset: auto 0 0; width: 100%; max-width: none; margin: 0; border: 0; display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; align-items: center; padding: 1.5rem; font-size: 1.5rem; background: var(--yellow); color: var(--ink); --accent: var(--ink); --on-accent: var(--on-ink); --focus: var(--ink); }
+.idle[open] { inset: auto 0 0; width: 100%; max-width: none; margin: 0; border: 0; display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; align-items: center; padding: 1.5rem; font-size: 1.5rem; background: var(--yellow); color: var(--ink); --accent: var(--ink); --on-accent: var(--on-ink); --focus: var(--ink); }
 .second { min-height: 100dvh; display: grid; place-items: center; padding: 5vw; background: var(--ink); color: var(--on-ink); text-align: center; }
 .second .giant { font-size: clamp(3rem, 9vw, 9rem); }
 .print-only { display: none; }
