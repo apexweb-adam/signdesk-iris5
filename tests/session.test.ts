@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { SignTranslation } from '../shared/signspeak.ts';
 import { SCENARIOS } from '../shared/scenarios.ts';
 import { emptySession, intakeOf, linesOf, reduce, summaryText, turnOf, type Action, type Clip } from '../src/session.ts';
@@ -71,7 +71,7 @@ it('shows every yes and no next to its own question', () => {
     ask('4', 'Do you have chest pain?'), say('5', 'No', 'card'), ask('6', 'Please wait.'), say('7', 'Yes', 'card'),
   );
   expect(intakeOf(state.entries, 'pharmacy')!.details.map((detail) => `${detail.label}: ${detail.value}`)).toEqual([
-    'Medicine: I take metformin.', 'Reply to "Do you still take it?": No', 'Reply to "Do you have chest pain?": No', 'After "Please wait.": Yes',
+    'Medicine: I take metformin.', 'Reply to "Do you still take it?": No', 'Reply to "Do you have chest pain?": No', 'Reply to "Please wait.": Yes',
   ]);
   expect(intakeOf(state.entries, 'pharmacy')!.urgency.level).toBe('check');
   const yes = play(say('1', 'Hello.', 'typed'), ask('2', 'Do you have chest pain?'), say('3', 'Yes', 'card'));
@@ -88,7 +88,7 @@ it('keeps each answer with its own question, whatever came before', () => {
   const pain = 'Do you have chest pain?';
   for (const origin of ['typed', 'card'] as const) {
     expect(read(say('I need a checkup.'), ask('Please wait.'), say('Yes'), ask(pain), say('Yes', origin))).toEqual(
-      ['emergency', 'Customer says: I need a checkup.', 'After "Please wait.": Yes', `Reply to "${pain}": Yes`]);
+      ['emergency', 'Customer says: I need a checkup.', 'Reply to "Please wait.": Yes', `Reply to "${pain}": Yes`]);
   }
   const lost = 'I do not understand. Please say it another way.';
   expect(read(say('Hi.'), ask(pain), ask('Please wait.'), say('Yes', 'card'))[0]).toBe('emergency');
@@ -116,7 +116,7 @@ const visit = (...lines: string[]) => {
 };
 
 it('shows a yes next to what staff said, even when they asked nothing', () => {
-  expect(visit('I take warfarin.', 'Tell me if you stopped taking it.', 'Yes').lines).toEqual(['Medicine: I take warfarin.', 'After "Tell me if you stopped taking it.": Yes']);
+  expect(visit('I take warfarin.', 'Tell me if you stopped taking it.', 'Yes').lines).toEqual(['Medicine: I take warfarin.', 'Reply to "Tell me if you stopped taking it.": Yes']);
   expect(visit('I do not have chest pain.', 'Tell me if it comes back.', 'Yes').level).toBe('emergency');
   expect(visit('I do not have chest pain.', 'Please wait. I will be right back.', 'Yes').level).toBe('check');
 });
@@ -131,7 +131,7 @@ it.each([
 
 it('sees a question in the middle of a reply, or without its mark', () => {
   for (const question of ['Do you have chest pain? Please answer.', 'Having any severe chest pain', 'Do you have chest pain', 'Chest pain']) expect(visit('Hi.', question, 'Yes').level).toBe('emergency');
-  expect(visit('Hi.', 'Have a seat. We will wave to you.', 'Okay.').lines).toEqual(['Customer says: Okay.']);
+  expect(visit('Hi.', 'Have a seat. We will wave to you.', 'Okay.').lines).toEqual(['Reply to "Have a seat. We will wave to you.": Okay.']);
 });
 
 it('does not let a staff reply wipe words the customer is still checking', () => {
@@ -158,4 +158,40 @@ it('erases everything at the end of a visit but keeps the place', () => {
 
 it('falls back to one line when IRIS 5 returns no segments', () => {
   expect(linesOf(result)).toEqual([{ text: 'I have a fever.' }]);
+});
+
+describe('replies next to everything staff said', () => {
+  const lost: Action = { type: 'say', id: 'x', at: 1, text: 'I do not understand. Please say it another way.', origin: 'card' };
+  const staff = (text: string): Action => ({ type: 'reply', id: text, at: 1, text, clip: null, making: false });
+  const typed = (text: string): Action => ({ type: 'say', id: text, at: 1, text, origin: 'typed' });
+  const read = (...actions: Action[]) => {
+    const intake = intakeOf(play(...actions).entries, 'clinic')!;
+    return { ...intake, lines: intake.details.map((detail) => `${detail.label}: ${detail.value}`) };
+  };
+  it('includes what staff said after a question that is still open', () => {
+    expect(read(staff('Are you allergic to penicillin?'), lost, staff('Tell me if penicillin is safe for you.'), typed('Yes')).lines).toEqual([
+      'Reply to "Are you allergic to penicillin?": I do not understand.', 'Customer says: Please say it another way.',
+      'Reply to "Are you allergic to penicillin? Tell me if penicillin is safe for you.": Yes',
+    ]);
+    expect(read(staff('What is your date of birth?'), staff('Please write your full name.'), typed('Sofia Gomez')).lines).toEqual(['Reply to "What is your date of birth? Please write your full name.": Sofia Gomez']);
+    expect(read(staff('Does it hurt right now?'), staff('I am getting an ASL interpreter for you.'), typed('Yes')).lines).toEqual(['Reply to "Does it hurt right now? I am getting an ASL interpreter for you.": Yes']);
+  });
+  it('shows "I do not understand" and raises nothing for it', () => {
+    expect(read(lost).lines[0]).toBe('Customer says: I do not understand.');
+    expect(read(typed('I do not have chest pain.'), staff('Does it hurt right now?'), lost).urgency.level).toBe('check');
+  });
+  it('gives the context to the answer, not to the greeting before it', () => {
+    expect(read(staff('Do you have chest pain?'), typed('Hi. Yes.'))).toMatchObject({ urgency: { level: 'emergency', reason: 'Answered a question about chest pain or tightness' }, lines: ['Reply to "Do you have chest pain?": Yes.'] });
+    expect(read(staff('Do you have chest pain?'), typed('Hi. No.')).urgency.level).toBe('check');
+  });
+  it('sees a danger staff name, however long the sentence', () => {
+    const long = 'Tell me if you have had any chest pain today.';
+    expect(read(typed('Hi.'), staff(long), typed('Yes')).urgency.level).toBe('emergency');
+    expect(read(typed('Hi.'), staff(long), typed('No')).urgency.level).toBe('check');
+  });
+  it('asks staff to confirm allergies when only staff used the word', () => {
+    const intake = read(typed('Hi.'), staff('Tell me your allergies.'), typed('Penicillin.'));
+    expect(intake.lines).toEqual(['Reply to "Tell me your allergies.": Penicillin.']);
+    expect(intake.checklist[0]).toMatch(/allergies/);
+  });
 });

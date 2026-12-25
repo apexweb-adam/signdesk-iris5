@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildIntake, checkReply, criticalParts, splitSentences } from '../shared/intake.ts';
+import { buildIntake, checkReply, EMERGENCY, criticalParts, splitSentences } from '../shared/intake.ts';
 import { SCENARIOS, type Place } from '../shared/scenarios.ts';
 
 const card = (text: string, place: Place = 'clinic') => buildIntake(text, place);
@@ -20,12 +20,12 @@ describe('bundled scenarios', () => {
     ]);
     expect(intake.ask).toEqual(['What is your full name?', 'What is your date of birth?']);
     expect(intake.checklist[0]).toMatch(/allergies/);
-    expect(intake.checklist.at(-1)).toMatch(/Do not phone/);
+    expect(intake.checklist.at(-1)).toMatch(/^Agree in writing/);
   });
   it('clinic intake', () => {
     const intake = byId('clinic-intake');
     expect(intake.intent.id).toBe('check-in');
-    expect(intake.urgency).toMatchObject({ level: 'emergency', reason: 'chest pain or tightness', from: 1 });
+    expect(intake.urgency).toMatchObject({ level: 'emergency', reason: 'Mentions chest pain or tightness', from: 1 });
     expect(intake.details.map((d) => `${d.label}: ${d.value}`)).toEqual([
       'Appointment: I have an appointment at 2:30 with Dr. Rivera.', 'Health: My chest has felt tight for three days.', 'Health: I do not have a fever.', 'Medicine: I take metformin.', 'Interpreter: I want an ASL interpreter for the visit.',
     ]);
@@ -99,6 +99,28 @@ describe('danger words', () => {
   it.each(DANGERS)('no wording of a denial hides: %s', (danger) => {
     for (const no of NOS) expect(level(no.replace('X', danger)), no).not.toBe('routine');
   });
+  const CLAUSES: [string, string, string][] = [
+    ['My chest', 'is', 'hurting'], ['He', 'is', 'choking'], ['My throat', 'is', 'closing'], ['She', 'is', 'overdosing'], ['He', 'is', 'having a seizure'], ['He', 'is', 'unconscious'], ['He', 'is', 'passing out'], ['She', 'is', 'bleeding heavily'],
+    ['My arm', 'is', 'numb'], ['My speech', 'is', 'slurred'], ['My child', 'is', 'missing'], ['My mom', 'is', 'lost'], ['I', 'am', 'suicidal'], ['I', 'am', 'hurting myself'], ['This', 'is', 'an emergency'], ['I', 'am', 'being followed'], ['I', 'was', 'attacked'],
+    ['My child', 'has', 'gone missing'], ['He', 'has', 'a gun'], ['He', 'has', 'a knife'], ['The pain', 'is', 'getting worse'], ['My mother', 'is', 'in the hospital'],
+  ];
+  const TURNS = ['S A not R.', "S isn't R.", 'S isn\u2019t R.', 'S A never R.', 'S A no longer R.', 'S A not really R.', 'S A not getting R.', 'I do not think S A R.', 'It is not true that S A R.', 'S A R? No.', 'S did not say S A R.', 'S does not have R.', "S doesn't have R.", 'S has no R.'];
+  it('has a denied example for every emergency rule', () => {
+    const said = [...DANGERS, ...CLAUSES.map((clause) => clause.join(' '))];
+    for (const [pattern, name] of EMERGENCY) expect(said.some((text) => pattern.test(text)), name).toBe(true);
+  });
+  it.each(CLAUSES)('no wording of a denial hides: %s %s %s', (subject, verb, rest) => {
+    for (const turn of TURNS) {
+      const text = turn.replaceAll('S ', `${subject} `).replace(/\bA\b/, verb).replace(/\bR\b/, rest);
+      expect(level(text), text).not.toBe('routine');
+    }
+  });
+  it.each(['My mom never went missing.', 'My dad did not go missing.', 'He does not have a gun.', 'It is not getting any worse.', "I'm not hurting myself.", 'I did not lose my insulin.'])('no wording of a denial hides: %s', (text) => expect(level(text)).not.toBe('routine'));
+  it('says what the words mention, never that it is true', () => {
+    expect(card('My mother is not in the hospital.').urgency.reason).toBe('Mentions the hospital');
+    expect(card('I need to reschedule. I do not want an interpreter.').checklist.join()).not.toMatch(/Book/);
+  });
+
   it.each([
     "My throat isn't swelling.", 'My throat isn\u2019t swelling.', "My lips aren't swollen.", "My throat isn't closing.", "My tongue doesn't feel swollen.", "My face isn't numb.", "My face isn't drooping.", "My arm isn't paralyzed.",
     'My throat is really not swelling.', "My child hasn't gone missing.", "My child wasn't missing.", "I didn't faint.", "I didn't lose my son.", "I'm not suicidal.", "She hasn't been bleeding.", 'I did not pass out.', "I didn't choke.",
@@ -123,6 +145,14 @@ describe('the card only repeats the customer', () => {
         expect(card(said.join(' ')).details.map((detail) => detail.value)).toEqual(said);
       }
     }
+  });
+
+  it('changes no character of a quote, marked or not', () => {
+    for (const text of ['I can\u2019t wait \u2014 my son\u2019s 10\u201320 mg.', 'Family: \u{1F468}\u200D\u{1F469}\u200D\u{1F467} need  help.', 'I do n\u200Bot take warf\u00ADarin.', 'Me llamo Jos\u00E9.']) {
+      expect(card(text).details.map((detail) => detail.value).join(' ')).toBe(text);
+      expect(criticalParts(text).join('')).toBe(text);
+    }
+    expect(criticalParts('I do n\u200Bot')[1]).toBe('n\u200Bot');
   });
 
   it('leaves off only a greeting', () => {
@@ -181,7 +211,7 @@ it.each([
   ['I cannot take ibuprofen 200 mg.', ['cannot', 'ibuprofen', '200 mg']],
   ['I need 30 pills.', ['30']],
   ["I didn't take it.", ["didn't"]],
-  ['I can\u2019t take 1,000 mg.', ["can't", '1,000 mg']],
+  ['I can\u2019t take 1,000 mg.', ['can\u2019t', '1,000 mg']],
   ['My name is Ana Lopez and I took it twice.', ['Ana Lopez', 'twice']],
   ['I have zero pills left.', ['zero']],
   ['My name is Ana Lopez.', ['Ana Lopez']],
@@ -189,7 +219,7 @@ it.each([
 ])('marks what the signer should check twice: %s', (text, expected) => {
   const parts = criticalParts(text);
   expect(parts.filter((_, index) => index % 2)).toEqual(expected);
-  expect(parts.join('')).toBe(text.replace('\u2019', "'"));
+  expect(parts.join('')).toBe(text);
 });
 
 describe('checkReply', () => {

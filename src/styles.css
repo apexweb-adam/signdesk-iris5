@@ -202,6 +202,8 @@ mark { background: transparent; color: var(--yellow); text-decoration: underline
 .intake dt { font-size: 0.9rem; color: var(--on-paper-2); }
 .intake dd { font-size: 1.15rem; overflow-wrap: anywhere; }
 .intake dd mark { color: inherit; font-weight: 800; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.intake dl > .reply-row { grid-template-columns: 1fr; }
+.reply-row dt { overflow-wrap: anywhere; }
 @container (max-width: 30rem) { .intake dl > div { grid-template-columns: 1fr; } }
 .intake h4 { padding: 0.8rem 1.1rem 0; }
 .todo { padding: 0.25rem 1.1rem 0.7rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.5rem 1rem; }

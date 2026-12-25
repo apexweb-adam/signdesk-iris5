@@ -122,11 +122,11 @@ export function turnOf({ stage, entries }: Session): 'signer' | 'staff' {
   return entries.at(-1)?.from === 'signer' ? 'staff' : 'signer';
 }
 
-/** "Do you have chest pain? Please answer." asks something, and so does "Chest pain" typed without a mark. */
+/** "Do you have chest pain? Please answer." asks something, and so does any mention of a danger, with or without a mark. */
 const isQuestion = (sentence: string) =>
-  sentence.endsWith('?') || (sentence.split(/\s+/).length <= 8 && namesDanger(sentence)) || /^(?:(?:do|does|did|are|is|have|has|was|were|can|could|will|would) (?:you|your|it|he|she|they|the|this|that)|(?:what|when|where|which|who|how) (?:is|are|do|does|did|many|much|long|often))\b/i.test(sentence);
+  sentence.endsWith('?') || namesDanger(sentence) || /^(?:(?:do|does|did|are|is|have|has|was|were|can|could|will|would) (?:you|your|it|he|she|they|the|this|that)|(?:what|when|where|which|who|how) (?:is|are|do|does|did|many|much|long|often))\b/i.test(sentence);
 
-/** "Please wait. I will be right back." needs no answer, so a "Yes" after it means nothing new. */
+/** "Please wait. I will be right back." asks nothing, so a "Yes" after it does not reopen anything. */
 const OWN_REPLIES = new Set(Object.values(QUICK_REPLIES).flat().map((reply) => reply.text));
 
 /**
@@ -136,21 +136,25 @@ const OWN_REPLIES = new Set(Object.values(QUICK_REPLIES).flat().map((reply) => r
 export function intakeOf(entries: Entry[], place: Place): Intake | null {
   const unclear = SIGNER_ANSWERS[2];
   const turns: Turn[] = [];
-  /** What staff asked since the customer last answered. "Please wait." or "I do not understand" in between changes nothing. */
-  let open: string[] = [];
+  /** What staff said since the customer last answered. "I do not understand" answers nothing. */
+  let staff: string[] = [];
+  let questions: string[] = [];
   let told: string[] = [];
   for (const entry of entries) {
+    const words = staff.join(' ') || null;
     if (entry.from === 'staff') {
       const sentences = splitSentences(entry.text);
-      open.push(...sentences.filter(isQuestion));
+      staff.push(entry.text);
+      questions.push(...sentences.filter(isQuestion));
       if (!OWN_REPLIES.has(entry.text)) told.push(...sentences.filter((sentence) => !isQuestion(sentence)));
     } else if (entry.origin === 'card' && entry.text === unclear) {
-      continue;
+      turns.push({ text: entry.text, staff: words });
     } else if (entry.origin === 'card' && !(SIGNER_ANSWERS as readonly string[]).includes(entry.text)) {
       turns.push({ text: entry.text }); // The emergency and interpreter cards never answer a question.
     } else {
-      turns.push({ text: entry.text, question: open.join(' ') || null, after: open.length ? null : told.join(' ') || null });
-      open = [];
+      turns.push({ text: entry.text, staff: words, question: questions.join(' ') || null, told: told.join(' ') || null });
+      staff = [];
+      questions = [];
       told = [];
     }
   }

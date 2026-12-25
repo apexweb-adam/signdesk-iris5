@@ -104,7 +104,7 @@ function IntakeCard({ intake }: { intake: Intake }) {
       {intake.details.length > 0 && (
         <dl>
           {intake.details.map((detail) => (
-            <div key={detail.from}>
+            <div key={detail.from} className={detail.label.startsWith('Reply to') ? 'reply-row' : ''}>
               <dt>{detail.label}</dt>
               <dd><q><Marked text={detail.value} /></q></dd>
             </div>
