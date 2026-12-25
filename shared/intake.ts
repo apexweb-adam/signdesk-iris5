@@ -62,7 +62,7 @@ const EMERGENCY: Rule[] = [
   [new RegExp(`\\b(?:lost|lose|losing) ${WHOSE} (?:child|children|kids?|son|daughter|baby)\\b|\\b${FAMILY}\\b(?:'s)?(?: (?:is|are|was|were|has|have|went|gone|been|not|still|isn't|aren't|wasn't|weren't|hasn't|haven't)){0,4} (?:missing|lost)\\b(?! (?:his|her|their|my|the|an?)\\b)|\\b(?:can ?not|can't|cant) find ${WHOSE} ${FAMILY}\\b(?!'s)`, 'i'), 'a missing person'],
   [new RegExp(`\\b(?:kill|hurt|harm)(?:ing)? ${SELF}\\b|\\b(?:want|wants|wanted|wanting) to die\\b|\\bsuicid\\w*`, 'i'), 'suicide or hurting oneself'],
   [/\b(?:(?:call|dial|need) 9-?1-?1|ambulances?|paramedics?|emergenc(?:y|ies))\b/i, 'emergency help'],
-  [new RegExp(`\\battack(?:ed|ing)\\b|\\b(?:being|am|was|were|been|get|getting) followed\\b|\\bfollow(?:ed|ing|s) ${THEM}\\b|\\b(?:has|have|had|got|with|pulled) (?:an? |any )?${WEAPON}\\b`, 'i'), 'personal danger'],
+  [new RegExp(`\\battack(?:ed|ing)\\b|\\bbeing followed\\b|\\bfollow(?:ed|ing|s) ${THEM}\\b|\\b(?:has|have|had|got|with|pulled) (?:an? |any )?${WEAPON}\\b`, 'i'), 'personal danger'],
 ];
 const BLEEDING: Rule = [/\bbleed\w*/i, 'pregnancy and bleeding'];
 
@@ -87,7 +87,7 @@ const WATCHED = 'Has a word that can mean danger. Read their words below.';
 const ASKED = 'Staff used a word that can mean danger. Read the reply below.';
 /** Any other sentence with one of these words still asks staff to look, whatever else it says. */
 const WATCH: Rule[] = [
-  [/\b(?:swell\w*|swollen|numb\w*|droop\w*|paraly\w*|chok\w*|faint\w*|pass\w* out|seiz\w*|strokes?|overdos\w*|too many|unconscious\w*|suicid\w*|bleed\w*|anaphyla\w*|slurr\w*|breath\w*|heart attacks?|9-?1-?1|attack\w*|follow(?:ed|ing) (?:me|you)|worse\w*|danger\w*|unsafe|not safe|threat\w*|abus\w*|assault\w*|rap(?:ed|ist)|reactions?|stalk\w*|poison\w*|kill\w*|die|dying)\b|\bchest\b(?! x-?ray)|\b(?:throat|airway)\b[^.;!?]{0,40}?\bclos\w*/i, WATCHED],
+  [/\b(?:swell\w*|swollen|numb\w*|droop\w*|paraly\w*|chok\w*|faint\w*|pass\w* out|seiz\w*|strokes?|overdos\w*|too many|unconscious\w*|suicid\w*|bleed\w*|anaphyla\w*|slurr\w*|breath\w*|heart attacks?|9-?1-?1|attack\w*|follow(?:ed|ing) (?:me|you)|(?:am|was|were(?: you)?|been|get|getting) followed|worse\w*|danger\w*|unsafe|not safe|threat\w*|abus\w*|assault\w*|rap(?:ed|ist)|reactions?|stalk\w*|poison\w*|kill\w*|die|dying)\b|\bchest\b(?! x-?ray)|\b(?:throat|airway)\b[^.;!?]{0,40}?\bclos\w*/i, WATCHED],
   [new RegExp(`\\b${WEAPON}\\b|\\b(?:hurt|harm|cut)\\w*\\b[^.;!?]{0,20}?sel(?:f|ves)\\b|\\b(?:hurt|harm|hit|beat)(?:s|ing|ting)? ${THEM}\\b`, 'i'), WATCHED],
   [new RegExp(`\\b${ANYONE}\\b[^.;!?]{0,60}?\\b(?:missing|disappear\\w*|(?:lost|lose)\\b(?! (?:his|her|their|my|the|an?)\\b))|\\b(?:lost|lose|losing|missing|looking for|(?:not|n't|cant|cannot) find)\\b[^.;!?]{0,30}?\\b${ANYONE}\\b(?!'s)`, 'i'), WATCHED],
   [new RegExp(`\\b(?:lost|lose|losing|missing|stolen)\\b[^.;!?]{0,30}?\\b${SUPPLY}\\b|\\b${SUPPLY}\\b[^.;!?]{0,30}?\\b(?:lost|missing|stolen)\\b`, 'i'), WATCHED],
@@ -96,7 +96,7 @@ const WATCH: Rule[] = [
 const SUPPLY_ASKED = new RegExp(`\\b${SUPPLY}\\b[^.;!?]{0,20}?\\b(?:left|remaining)\\b|\\benough (?:\\w+ )?${SUPPLY}\\b`, 'i');
 
 /** "Can you breathe?" is the other way round: here a yes is good news, and anything else is not. */
-const ABLE = /(?:\b(?:can|could) (?:you|he|she|they|your \w+)|\b(?:are|is) (?:you|he|she|they|your \w+) able to|^able to) (?:still )?(?:breathe|(?:move|feel) (?:your|his|her|their|both) (?:\w+ )?(?:arm|leg|face|hand|finger|foot|feet|toe|side|neck)s?)\b|\b(?:are|is) (?:you|he|she|they|your \w+) (?:still )?(?:breathing (?:ok|okay|well|fine|normally)|breathing(?=[?.!]*$)|awake|conscious|safe)\b|\bfeel safe\b/i;
+const ABLE = /\b(?:can|could|able to) (?:(?:you|he|she|they|your \w+) )?(?:still )?(?:breathe|(?:move|feel) (?:your|his|her|their|both) (?:\w+ )?(?:arm|leg|face|hand|finger|foot|feet|toe|side|neck)s?)\b|\b(?:are|is) (?:you|he|she|they|your \w+) (?:still )?(?:breathing (?:ok|okay|well|fine|normally)|breathing(?=[?.!]*$)|awake|conscious|safe)\b|\bfeel safe\b/i;
 const NOT_ABLE = 'trouble breathing, moving, staying awake or being safe';
 
 /** Exported so a test can try every rule in every direction. */
@@ -142,7 +142,7 @@ const isElsewhere = (sentence: string) => sentence.length <= 200 && ELSEWHERE.so
 
 /** Things a customer can plainly say no to. */
 const DENIABLE = `(?:any |an? )?(?:chest (?:pains?|pressure|tightness)|(?:trouble|difficulty|problems?) breathing|seizures?|(?:heavy )?bleeding|high fever|${REACTION}|${WEAPON}|emergenc(?:y|ies)|${S})`;
-const DENIAL = whole(`My (?:chest|throat|tongue|face|lips?|mouth|arm|leg) (?:is|are)(?: not|n't) (?:numb|swollen|swelling|closing|drooping|tight|paralyzed)|(?:It|This) (?:is not|isn't) (?:an )?emergency|(?:I (?:do not|don't|dont) have|I (?:have|had) no|I have never had|I(?: am|'m) not having|There (?:is|are) no|No) ${DENIABLE}(?:,? or ${DENIABLE})*(?: (?:right now|now|today|at all))?`);
+const DENIAL = whole(`My (?:chest|throat|airway|tongue|face|lips?|mouth|arm|leg) (?:is|are)(?: not|n't) (?:numb|swollen|swelling|closing|drooping|tight|paralyzed)|(?:It|This) (?:is not|isn't) (?:an )?emergency|(?:I (?:do not|don't|dont) have|I (?:have|had) no|I have never had|I(?: am|'m) not having|There (?:is|are) no|No) ${DENIABLE}(?:,? or ${DENIABLE})*(?: (?:right now|now|today|at all))?`);
 const isDenial = (sentence: string) => sentence.length <= 200 && DENIAL.test(sentence);
 
 /** The only sentences left off the card: they ask for nothing. */
