@@ -1,6 +1,6 @@
 import type { Segment, SignTranslation } from '../shared/signspeak.ts';
 import { buildIntake, namesDanger, splitSentences, URGENCY_LABEL, type Intake, type Turn } from '../shared/intake.ts';
-import { SIGNER_ANSWERS, type Place, type RealClip, type Scenario } from '../shared/scenarios.ts';
+import { QUICK_REPLIES, SIGNER_ANSWERS, type Place, type RealClip, type Scenario } from '../shared/scenarios.ts';
 
 export type Clip =
   | { kind: 'scenario'; scenario: Scenario; url: string }
@@ -124,7 +124,10 @@ export function turnOf({ stage, entries }: Session): 'signer' | 'staff' {
 
 /** "Do you have chest pain? Please answer." asks something, and so does "Chest pain" typed without a mark. */
 const isQuestion = (sentence: string) =>
-  sentence.endsWith('?') || (sentence.split(/\s+/).length <= 4 && namesDanger(sentence)) || /^(?:(?:do|does|did|are|is|have|has|was|were|can|could|will|would) (?:you|your|it|he|she|they|the|this|that)|(?:what|when|where|which|who|how) (?:is|are|do|does|did|many|much|long|often))\b/i.test(sentence);
+  sentence.endsWith('?') || (sentence.split(/\s+/).length <= 8 && namesDanger(sentence)) || /^(?:(?:do|does|did|are|is|have|has|was|were|can|could|will|would) (?:you|your|it|he|she|they|the|this|that)|(?:what|when|where|which|who|how) (?:is|are|do|does|did|many|much|long|often))\b/i.test(sentence);
+
+/** "Please wait. I will be right back." needs no answer, so a "Yes" after it means nothing new. */
+const OWN_REPLIES = new Set(Object.values(QUICK_REPLIES).flat().map((reply) => reply.text));
 
 /**
  * One card for the whole visit. Each approved message adds to it, so a birth
@@ -135,16 +138,20 @@ export function intakeOf(entries: Entry[], place: Place): Intake | null {
   const turns: Turn[] = [];
   /** What staff asked since the customer last answered. "Please wait." or "I do not understand" in between changes nothing. */
   let open: string[] = [];
+  let told: string[] = [];
   for (const entry of entries) {
     if (entry.from === 'staff') {
-      open.push(...splitSentences(entry.text).filter(isQuestion));
+      const sentences = splitSentences(entry.text);
+      open.push(...sentences.filter(isQuestion));
+      if (!OWN_REPLIES.has(entry.text)) told.push(...sentences.filter((sentence) => !isQuestion(sentence)));
     } else if (entry.origin === 'card' && entry.text === unclear) {
       continue;
     } else if (entry.origin === 'card' && !(SIGNER_ANSWERS as readonly string[]).includes(entry.text)) {
       turns.push({ text: entry.text }); // The emergency and interpreter cards never answer a question.
     } else {
-      turns.push({ text: entry.text, question: open.join(' ') || null });
+      turns.push({ text: entry.text, question: open.join(' ') || null, after: open.length ? null : told.join(' ') || null });
       open = [];
+      told = [];
     }
   }
   return turns.length === 0 ? null : buildIntake(turns, place);
@@ -170,8 +177,8 @@ export function summaryText(entries: Entry[], place: Place): string {
   const lines = ['SignDesk visit summary', new Date(entries[0]?.at ?? Date.now()).toLocaleDateString(), ''];
   const intake = intakeOf(entries, place);
   if (intake) {
-    lines.push(`Request: ${intake.intent.label}. ${URGENCY_LABEL[intake.urgency.level]}: ${intake.urgency.reason}`);
-    for (const detail of intake.details) lines.push(`- ${detail.label}: ${detail.value}`);
+    lines.push(`Topic: ${intake.intent.label}. ${URGENCY_LABEL[intake.urgency.level]}: ${intake.urgency.reason}`);
+    for (const detail of intake.details) lines.push(`- ${detail.label}: "${detail.value}"`);
     lines.push('');
   }
   for (const entry of entries) {

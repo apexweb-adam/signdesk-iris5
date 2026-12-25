@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { checkReply, URGENCY_LABEL, type Intake } from '../../shared/intake.ts';
 import { PLACES, QUICK_REPLIES } from '../../shared/scenarios.ts';
 import { intakeOf, isBusy, ORIGIN_LABEL, summaryText, type Session, type SignerEntry } from '../session.ts';
+import { Marked } from './Confirm.tsx';
 import { customerScreenUrl } from './SecondScreen.tsx';
 
 interface Props {
@@ -103,9 +104,9 @@ function IntakeCard({ intake }: { intake: Intake }) {
       {intake.details.length > 0 && (
         <dl>
           {intake.details.map((detail) => (
-            <div key={detail.label + detail.value} className={detail.value.length > 30 || detail.label === 'Customer says' ? 'said-so' : ''}>
+            <div key={detail.from}>
               <dt>{detail.label}</dt>
-              <dd title={`From: ${intake.sentences[detail.from] ?? ''}`}>{detail.value}</dd>
+              <dd><q><Marked text={detail.value} /></q></dd>
             </div>
           ))}
         </dl>

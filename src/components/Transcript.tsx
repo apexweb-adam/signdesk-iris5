@@ -13,7 +13,7 @@ export function Transcript({ entries, place }: { entries: Entry[]; place: Place 
         <section>
           <h2>{intake.intent.label}</h2>
           <p>{URGENCY_LABEL[intake.urgency.level]}: {intake.urgency.reason}</p>
-          <ul>{intake.details.map((d) => <li key={d.label + d.value}>{d.label}: {d.value}</li>)}</ul>
+          <ul>{intake.details.map((d) => <li key={d.from}>{d.label}: <q>{d.value}</q></li>)}</ul>
         </section>
       )}
       {entries.map((entry) => (

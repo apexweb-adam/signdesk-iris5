@@ -9,7 +9,7 @@ interface Props {
 }
 
 /** Marks the words where a small mistake matters most: medicines, numbers, names, denials. */
-function Marked({ text }: { text: string }) {
+export function Marked({ text }: { text: string }) {
   return <>{criticalParts(text).map((part, index) => (index % 2 ? <mark key={index}>{part}</mark> : part))}</>;
 }
 

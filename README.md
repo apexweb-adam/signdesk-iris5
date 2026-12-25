@@ -50,7 +50,7 @@ npm start              # http://127.0.0.1:8787
 
 **Turns are visual.** The side whose turn it is gets a thick pulsing edge and a label. No sound is used anywhere, and the microphone is never opened.
 
-**Staff get a card, not a paragraph.** Fixed rules turn the approved words into a request, an alert when there are danger words, the details and next steps. No second AI is involved. The card grows with the conversation, so a birth date sent as a reply lands next to the refill. A danger word is never dropped: "I can't walk without chest pain" is an emergency, and even "I do not have chest pain" asks staff to check. The rules take a sentence apart only when they understand all of it and nothing after it puts it in doubt. Apart from greetings, everything else is on the card in the customer's own words.
+**Staff get a card, not a paragraph.** Fixed rules turn the approved words into a topic, an alert when there are danger words, and next steps. No second AI is involved. The card grows with the conversation, so a birth date sent as a reply lands next to the question it answers. Every row is one of the customer's own sentences, word for word and in order, under a topic such as Medicine or Allergies. SignDesk does not restate them as facts, so when a customer corrects something, staff read both sentences. Only greetings are left off. A danger word the rules know always raises something: "I can't walk without chest pain" is an emergency, and even "I do not have chest pain" asks staff to check.
 
 **Replies are checked for hearing assumptions.** Type "We will call your name" and SignDesk points out that it relies on hearing. It also flags long sentences and jargon, because English may be the customer's second language.
 
@@ -101,7 +101,7 @@ The integration tests run against a strict stand-in written from Sign-Speak's pu
 ## Limits
 
 - IRIS 5 can be wrong. That is why the signer checks every line.
-- The rules read English phrases they know. Anything else is shown in full as a general request. "No alert" means no known danger words, not that the customer is fine.
+- The rules read English phrases they know. The topic at the top and the next steps are a guess from those phrases, so staff should read the sentences. "No alert" means no known danger words, not that the customer is fine.
 - Live calls have been tested against Sign-Speak's published contract, not yet with a real key.
 - The interface has not been tested with Deaf customers at a real counter yet. That is the next step, and it should shape what changes.
 

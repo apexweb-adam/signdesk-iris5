@@ -47,7 +47,8 @@ test('one click from landing to a request card, then a giant reply', async ({ pa
   await customer(page).getByRole('button', { name: 'Show staff' }).click();
   const card = staff(page).getByRole('article', { name: 'Request card' });
   await expect(card.getByText('May 4, 1988')).toBeVisible();
-  await expect(card.getByText('lisinopril', { exact: true })).toBeVisible();
+  await expect(card.locator('q', { hasText: 'I need to refill my lisinopril, 10 milligrams.' })).toBeVisible();
+  await expect(card.locator('mark', { hasText: 'lisinopril' })).toBeVisible();
   await staff(page).getByRole('button', { name: 'End visit and erase' }).click();
   await expect(page.getByText('lisinopril')).toHaveCount(0);
   expect(errors).toEqual([]);

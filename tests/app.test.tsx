@@ -39,7 +39,7 @@ it('demo: sample, check, approve, reply, answer', async () => {
   await user.click(screen.getByRole('button', { name: 'Yes, show staff' }));
 
   expect(staff().getByRole('heading', { name: 'Prescription refill' })).toBeTruthy();
-  expect(staff().getByText('one pill left')).toBeTruthy();
+  expect(staff().getByText(/pill left/, { selector: 'q' })).toBeTruthy();
   await user.type(staff().getByRole('textbox'), 'We will call your name.');
   expect(staff().getByText(/relies on hearing/)).toBeTruthy();
   await user.clear(staff().getByRole('textbox'));

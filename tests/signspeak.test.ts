@@ -53,8 +53,8 @@ describe('translate', () => {
     expect(waits[0]).toBe(7000);
   });
 
-  it('retries a 429 that carries no code', async () => {
-    api.failures.push({ status: 429 });
+  it.each([undefined, 'too_many_requests'])('retries a 429 with the code %s', async (code) => {
+    api.failures.push({ status: 429, code });
     await client().translate({ model: 'iris.5.glance', input: video });
     expect(waits[0]).toBe(500);
   });

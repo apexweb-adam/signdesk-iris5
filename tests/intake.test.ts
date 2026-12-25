@@ -16,17 +16,19 @@ describe('bundled scenarios', () => {
     expect(intake.intent.id).toBe('refill');
     expect(intake.urgency).toMatchObject({ level: 'urgent', from: 2 });
     expect(intake.details.map((d) => `${d.label}: ${d.value}`)).toEqual([
-      'Medicine: lisinopril', 'Dose: 10 milligrams', 'Supply left: two pills left', 'Allergy: penicillin', 'Contact by: Text message',
+      'Medicine: I need to refill my lisinopril, 10 milligrams.', 'Medicine: I have two pills left.', 'Allergies: I am allergic to penicillin.', 'Contact: Please text me when it is ready.',
     ]);
     expect(intake.ask).toEqual(['What is your full name?', 'What is your date of birth?']);
-    expect(intake.checklist[0]).toBe('Check the allergy: penicillin');
+    expect(intake.checklist[0]).toMatch(/allergies/);
+    expect(intake.checklist.at(-1)).toMatch(/Do not phone/);
   });
   it('clinic intake', () => {
     const intake = byId('clinic-intake');
     expect(intake.intent.id).toBe('check-in');
     expect(intake.urgency).toMatchObject({ level: 'emergency', reason: 'chest pain or tightness', from: 1 });
-    const details = intake.details.map((d) => `${d.label}: ${d.value}`);
-    expect(details).toEqual(expect.arrayContaining(['Appointment with: Dr. Rivera', 'Time: 2:30', 'Customer says: My chest has felt tight for three days', 'Customer says: I do not have a fever', 'Medicine: metformin', 'Asked for: ASL interpreter']));
+    expect(intake.details.map((d) => `${d.label}: ${d.value}`)).toEqual([
+      'Appointment: I have an appointment at 2:30 with Dr. Rivera.', 'Health: My chest has felt tight for three days.', 'Health: I do not have a fever.', 'Medicine: I take metformin.', 'Interpreter: I want an ASL interpreter for the visit.',
+    ]);
     expect(intake.checklist[0]).toBe('Get medical or emergency help now');
     expect(intake.checklist[1]).toMatch(/interpreter/);
   });
@@ -34,8 +36,8 @@ describe('bundled scenarios', () => {
     const intake = byId('transit-help');
     expect(intake.intent.id).toBe('disruption');
     expect(intake.urgency.level).toBe('urgent');
-    expect(intake.details).toContainEqual({ label: 'Going to', value: 'Albany', from: 0, critical: true });
-    expect(intake.details.map((d) => d.value)).toContain('I did not hear the announcement');
+    expect(intake.details[0]).toEqual({ label: 'Trip', value: 'My train to Albany was canceled.', from: 0 });
+    expect(intake.details).toHaveLength(5);
   });
 });
 
@@ -85,100 +87,60 @@ describe('danger words', () => {
     for (const text of ['I have twenty-two pills left.', 'I have twenty two pills left.', 'I have 1,2 pills.']) expect(level(text, 'pharmacy')).toBe('routine');
   });
 
-  it('always shows the sentence behind an alert, and one that may take a denial back', () => {
-    expect(pairs('Someone is unconscious.')).toEqual(['Customer says: Someone is unconscious']);
-    expect(pairs('I do not have chest pain. Only when I walk.')).toEqual(['Customer says: I do not have chest pain', 'Customer says: Only when I walk']);
+  it('shows the sentence behind an alert, and one that may take a denial back', () => {
+    expect(pairs('Someone is unconscious.')).toEqual(['Danger word: Someone is unconscious.']);
+    expect(pairs('I do not have chest pain. Only when I walk.')).toEqual(['Health: I do not have chest pain.', 'Customer says: Only when I walk.']);
   });
 
-  it('shows a denial to staff word for word', () => {
-    expect(pairs('I do not have chest pain or trouble breathing.')).toEqual(['Customer says: I do not have chest pain or trouble breathing']);
+  const DANGERS = [
+    'chest pain', 'chest pressure', 'trouble breathing', 'a seizure', 'a stroke', 'a heart attack', 'heavy bleeding', 'an overdose', 'slurred speech', 'swelling of my face', 'numbness in my arm', 'a swollen tongue', 'suicidal thoughts', 'shortness of breath',
+  ];
+  const NOS = ['I do not have X.', "I don't have X.", 'I don\u2019t have X.', 'I dont have X.', 'No X.', 'I have no X.', "I haven't had X.", 'I never had X.', 'There is no X.', "It isn't X.", 'It is really not X.', 'X? No.', 'Not X.', 'I am without X.', 'No sign of X today.', "I wouldn't say X."];
+  it.each(DANGERS)('no wording of a denial hides: %s', (danger) => {
+    for (const no of NOS) expect(level(no.replace('X', danger)), no).not.toBe('routine');
   });
+  it.each([
+    "My throat isn't swelling.", 'My throat isn\u2019t swelling.', "My lips aren't swollen.", "My throat isn't closing.", "My tongue doesn't feel swollen.", "My face isn't numb.", "My face isn't drooping.", "My arm isn't paralyzed.",
+    'My throat is really not swelling.', "My child hasn't gone missing.", "My child wasn't missing.", "I didn't faint.", "I didn't lose my son.", "I'm not suicidal.", "She hasn't been bleeding.", 'I did not pass out.', "I didn't choke.",
+  ])('no wording of a denial hides: %s', (text) => expect(level(text)).not.toBe('routine'));
+  it.each(["My arm's numb.", "My throat's swelling.", 'I do not have chest pain. I take metformin. Oops, yes I do.'])('flags: %s', (text) => expect(level(text)).toBe('emergency'));
 });
 
-describe('details', () => {
+describe('the card only repeats the customer', () => {
   it.each([
-    ['I take aspirin. I am allergic to penicillin and sulfa.', ['Medicine: aspirin', 'Allergy: penicillin and sulfa']],
-    ['I am allergic to penicillin, aspirin, and ibuprofen.', ['Allergy: penicillin, aspirin, and ibuprofen']],
-    ...['none', "penicillin, wait, that isn't right", 'penicillin, actually wrong', 'penicillin, sorry false alarm', 'something in soap'].map((text): [string, string[]] => [`I am allergic to ${text}.`, [`Customer says: I am allergic to ${text}`]]),
-    ['I am allergic to peanuts, shellfish, and latex.', ['Allergy: peanuts, shellfish, and latex']],
-    ['I have a penicillin allergy.', ['Customer says: I have a penicillin allergy']],
-    ['My allergy is amoxicillin.', ['Customer says: My allergy is amoxicillin']],
-    ['I am allergic to penicillin and I take metformin.', ['Customer says: I am allergic to penicillin and I take metformin']],
-    ["I don't know if I have any allergies.", ["Customer says: I don't know if I have any allergies"]],
-    ['I am not allergic to penicillin but I am allergic to sulfa.', ['Customer says: I am not allergic to penicillin but I am allergic to sulfa']],
-    ['I am not allergic to penicillin.', ['Customer says: I am not allergic to penicillin']],
-    ["I'm not allergic to anything except penicillin.", ["Customer says: I'm not allergic to anything except penicillin"]],
-    ['I have no allergies.', ['Customer says: I have no allergies']],
-  ])('never lists an allergy as a medicine: %s', (text, expected) => expect(pairs(text, 'pharmacy')).toEqual(expected));
+    ['I am allergic to penicillin and I take metformin.', 'Allergies'], ['I have a penicillin allergy.', 'Allergies'], ['I am allergic to none.', 'Allergies'], ['I am not allergic to penicillin.', 'Allergies'],
+    ['I do not take warfarin.', 'Medicine'], ['My doctor discontinued lisinopril.', 'Medicine'], ['Not 20 mg, 10 mg.', 'Medicine'], ['I take 2\u00BD mg warfarin.', 'Medicine'],
+    ['My son has a fever.', 'Health'], ['I am pregnant.', 'Health'], ['Penicillin gives me a rash.', 'Health'], ['MY NAME IS NOT JOHN.', 'Name'], ['I was not born on 8/10/1990.', 'Date of birth'],
+    ['My appointment is not at 2:30, it is at 3:30.', 'Appointment'], ["Please don't text me.", 'Contact'], ['My train to Boston is late.', 'Trip'], ['Not 2:30.', 'Customer says'],
+  ])('files a sentence under its topic, word for word: %s', (text, topic) => expect(pairs(text, 'pharmacy')).toEqual([`${topic}: ${text}`]));
 
-  it.each([
-    'I do not take warfarin', 'I cannot take ibuprofen', 'I stopped taking lisinopril', "I can't live without insulin", 'Penicillin gives me a rash',
-    'Amoxicillin caused a rash', 'I had a bad reaction to amoxicillin', 'My doctor discontinued lisinopril', 'I avoid ibuprofen', 'My son has a fever',
-    'I do not have two pills left, I have twenty',
-    'Not 20 mg, 10 mg', 'Change from 10 mg to 20 mg', "I don't need an interpreter",
-    'I take .5 mg clonazepam', 'I take 5-10 mg oxycodone', 'I take 2 1/2 mg warfarin', 'I take 2½ mg warfarin', 'I have twenty-two pills left', 'I take ten milligrams of warfarin',
-    "Please don't text me", "I don't want to go to Albany", "I can't come at 2:30", "I don't have two pills left", 'My appointment is not at 2:30, it is at 3:30',
-    'I do not want to get on the bus and go to Boston', 'I do not want to cancel and come at 5', 'I am not going to Albany, I am going to Boston', 'Do not text me, email me',
-    'My name is Ana and I need help', 'MY NAME IS NOT JOHN', 'MY TRAIN TO NOT ALBANY WAS CANCELED', 'I WANT TO GO TO BED', 'My name is Ana Or Maria', 'I have an appointment with Dr. Not Rivera',
-  ])('quotes instead of taking apart: %s', (text) => expect(pairs(`${text}.`, 'pharmacy')).toEqual([`Customer says: ${text}`]));
+  it('keeps every sentence and its order, so a correction is always read after what it corrects', () => {
+    const facts = ['I take metformin 500 mg.', 'My appointment is at 2:30.', 'I am allergic to egg.', 'My name is Sam.', 'I am going to Rye.', 'Please text me.', 'I want an ASL interpreter.', 'I have two pills left.', 'I have a high fever.'];
+    const later = ['Not 500 mg.', 'Not 2:30.', 'Not egg.', 'Not Sam, Dan.', 'Not Rye, Yonkers.', 'Email only.', 'I brought my own.', 'Sorry, twenty.', 'No fever.', 'That was last year.', 'They are for my father.', 'Yes.', 'No.'];
+    for (const fact of facts) {
+      for (const change of later) {
+        const said = [fact, 'I need help.', change, fact];
+        expect(card(said.join(' ')).details.map((detail) => detail.value)).toEqual(said);
+      }
+    }
+  });
 
-  it.each([
-    ['I take metformin 1,000 mg.', ['Medicine: metformin', 'Dose: 1,000 mg']],
-    ['I use 1,500 units insulin.', ['Dose: 1,500 units', 'Medicine: insulin']],
-    ['I take aspirin and metformin.', ['Medicine: aspirin', 'Medicine: metformin']],
-    ['I have a fever and a cough since yesterday.', ['Symptom: fever', 'Symptom: cough', 'How long: yesterday']],
-    ['I am going to Boston.', ['Going to: Boston']],
-    ['My name is Jos\u00E9 N\u00FA\u00F1ez.', ['Name: Jos\u00E9 N\u00FA\u00F1ez']],
-    ['I was born on 8/10/1990.', ['Date of birth: 8/10/1990']],
-    ['Please email me when it is ready.', ['Contact by: Email']],
-  ])('lists the facts of a sentence it fully understands: %s', (text, expected) => expect(pairs(text)).toEqual(expected));
-
-  it.each([
-    ['My name is Ana Lopez. Sorry, Maria Lopez.', ['Customer says: My name is Ana Lopez', 'Customer says: Sorry, Maria Lopez']],
-    ['I take metformin. That was last year.', ['Customer says: I take metformin', 'Customer says: That was last year']],
-    ['I am allergic to penicillin. I mean sulfa.', ['Customer says: I am allergic to penicillin', 'Customer says: I mean sulfa']],
-    ['My name is Ana Lopez. My name is Maria Lopez.', ['Customer says: My name is Ana Lopez', 'Customer says: My name is Maria Lopez']],
-    ['My appointment is at 2:30. My appointment is at 3:30.', ['Customer says: My appointment is at 2:30', 'Customer says: My appointment is at 3:30']],
-    ['I take metformin 500 mg. I take lisinopril 10 mg.', ['Customer says: I take metformin 500 mg', 'Customer says: I take lisinopril 10 mg']],
-    ['I take warfarin. I have a cough. They are for my father.', ['Customer says: I take warfarin', 'Customer says: I have a cough', 'Customer says: They are for my father']],
-    ['I take metformin. My name is Ana Lopez. That was my old medicine.', ['Customer says: I take metformin', 'Customer says: My name is Ana Lopez', 'Customer says: That was my old medicine']],
-    ['I take metformin. I am pregnant. My metformin is finished.', ['Customer says: I take metformin', 'Customer says: I am pregnant', 'Customer says: My metformin is finished']],
-    ['I am allergic to penicillin, never mind.', ['Customer says: I am allergic to penicillin, never mind']],
-    ['I am allergic to penicillin. I have no allergies.', ['Customer says: I am allergic to penicillin', 'Customer says: I have no allergies']],
-    ['I have a high fever. No fever.', ['Customer says: I have a high fever', 'Customer says: No fever']],
-    ['My chest hurts. I take metformin. No chest pain.', ['Customer says: My chest hurts', 'Medicine: metformin', 'Customer says: No chest pain']],
-  ])('lists no fact that the next sentence may take back: %s', (text, expected) => expect(pairs(text)).toEqual(expected));
-
-  it.each([
-    ['My appointment is tomorrow at 2:30.', ['Day: tomorrow', 'Time: 2:30']],
-    ['I take 10mg lisinopril twice a day.', ['Dose: 10mg', 'Medicine: lisinopril', 'How often: twice a day']],
-    ['I have a high fever.', ['Symptom: high fever']],
-    ['My chest hurts.', ['Symptom: chest hurts']],
-    ['I am pregnant.', ['Customer says: I am pregnant']],
-  ])('drops no word that matters: %s', (text, expected) => expect(pairs(text)).toEqual(expected));
+  it('leaves off only a greeting', () => {
+    expect(pairs('Hi, I am Deaf. Thank you. Yes. Hello!')).toEqual(['Customer says: Yes.']);
+  });
 
   it.each(['No interpreter.', "I don't want any interpreter.", 'No interpreter, thank you.', 'I do not need your interpreter.', 'Please cancel the interpreter.', 'I already have an interpreter.', 'I cannot understand without an interpreter.'])(
     'does not turn it into a request for an interpreter: %s', (text) => {
-      expect(pairs(text)).toEqual([`Customer says: ${text.replace(/\.$/, '')}`]);
-      expect(card(text).checklist[0]).toBe('Ask in writing if they want an ASL interpreter');
+      expect(pairs(text)).toEqual([`Interpreter: ${text}`]);
+      expect(card(text).checklist[0]).toMatch(/^If they want an interpreter/);
     });
-  it.each(['I want an ASL interpreter for the visit.', 'I am Deaf. I want a qualified ASL interpreter for this conversation.', 'Can I have an interpreter?'])(
-    'gets an interpreter: %s', (text) => {
-      expect(pairs(text)).toEqual(['Asked for: ASL interpreter']);
-      expect(card(text).checklist[0]).toMatch(/^Get a qualified/);
-    });
-
   it('does not reverse a contact choice, a refusal or a request', () => {
-    expect(card('Please don\u2019t text me.', 'pharmacy').checklist.join()).not.toMatch(/text message/);
+    expect(card('Please don\u2019t text me.', 'pharmacy').checklist.join()).toMatch(/Agree in writing/);
     expect(card('I do not want to cancel.').intent.id).toBe('general');
     expect(card('I am not lost.', 'transit').intent.id).toBe('general');
     expect(card('I do not have a reaction.', 'pharmacy').intent.id).toBe('general');
     expect(card('My child is missing.', 'transit').intent.id).toBe('lost');
     expect(card('I have no pills left.', 'pharmacy').intent.id).toBe('refill');
-  });
-  it('reads name, birth date, pain and platform', () => {
-    expect(pairs('My name is Ana Lopez. My date of birth is May 4, 1988. Pain is 7 out of 10.')).toEqual(['Name: Ana Lopez', 'Date of birth: May 4, 1988', 'Pain level: 7 out of 10']);
-    expect(pairs('Is the bus to New York at platform 4?', 'transit')).toEqual(['Customer says: Is the bus to New York at platform 4?']);
   });
   it('stops asking for what was already said', () => {
     expect(card('My name is Ana Lopez and I need a refill of my 20 mg pills. I was born May 4, 1988.', 'pharmacy').ask).toEqual([]);
@@ -186,7 +148,7 @@ describe('details', () => {
   it('never invents a request it did not see', () => {
     const intake = card('BOOK. My daughter and I read everyday together.', 'pharmacy');
     expect(intake.intent.id).toBe('general');
-    expect(intake.details.map((d) => `${d.label}: ${d.value}`)).toEqual(['Customer says: BOOK', 'Customer says: My daughter and I read everyday together']);
+    expect(intake.details.map((d) => `${d.label}: ${d.value}`)).toEqual(['Customer says: BOOK.', 'Customer says: My daughter and I read everyday together.']);
     expect(intake.urgency.level).toBe('routine');
   });
   it('is deterministic, and every detail points at a real sentence', () => {
@@ -194,7 +156,7 @@ describe('details', () => {
       const text = sentences.join(' ');
       const intake = buildIntake(text, place);
       expect(buildIntake(text, place)).toEqual(intake);
-      for (const detail of intake.details) expect(intake.sentences[detail.from]).toBeDefined();
+      for (const detail of intake.details) expect(intake.sentences[detail.from]).toBe(detail.value);
     }
   });
   it.each(['', '   ', '....', '((((', 'a'.repeat(20_000), 'no '.repeat(4000),
@@ -207,9 +169,8 @@ describe('details', () => {
   });
 });
 
-it('asks about allergies whenever they come up and none is listed', () => {
-  for (const text of ['I have a penicillin allergy.', 'I am not allergic to latex.', 'I have no allergies.']) expect(card(text, 'pharmacy').checklist).toContain('Ask in writing about allergies');
-  expect(card('I am allergic to penicillin.', 'pharmacy').checklist[0]).toBe('Check the allergy: penicillin');
+it('has staff read the allergies whenever they come up', () => {
+  for (const text of ['I have a penicillin allergy.', 'I am not allergic to latex.', 'I have no allergies.', 'I am allergic to penicillin.']) expect(card(text, 'pharmacy').checklist[0]).toMatch(/allergies/);
 });
 
 it('keeps "Dr. Rivera" in one sentence', () => {

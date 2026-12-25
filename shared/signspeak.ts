@@ -242,7 +242,7 @@ export class SignSpeakClient {
 
       const error = (json as { error?: ApiErrorBody } | null)?.error;
       const code = error?.code ?? `http_${response.status}`;
-      const retryable = RETRYABLE_STATUS.has(response.status) || code === 'rate_limited' || code === 'http_429';
+      const retryable = RETRYABLE_STATUS.has(response.status) || (response.status === 429 && code !== 'quota_exceeded');
       const retryAfter = Number(response.headers.get('retry-after')) * 1000 || 0;
       if (!retryable || !canRetry || retryAfter > 30_000) {
         throw new SignSpeakError(

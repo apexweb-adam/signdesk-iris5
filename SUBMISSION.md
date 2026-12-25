@@ -22,7 +22,7 @@ A sign-first counter for pharmacies, clinics and transit desks. Sign what you ne
 
 Picking up a prescription takes a hearing person two minutes. For a Deaf signer it often means passing notes in a second language, lip-reading, or missing a name called out loud. Interpreters are booked for surgery, not for a refill, and a wrong dose or a lost "not" can do harm.
 
-SignDesk is for Deaf and hard of hearing people who sign, and for the staff across the counter. The customer signs. IRIS 5 writes the English. The customer checks it first, with the medicines, numbers and denials it knows underlined, and fixes any line. Only then does staff see it, as a clear card: the request, any danger words, allergies, and what to ask next.
+SignDesk is for Deaf and hard of hearing people who sign, and for the staff across the counter. The customer signs. IRIS 5 writes the English. The customer checks it first, with the medicines, numbers and denials it knows underlined, and fixes any line. Only then does staff see it, as a clear card: those sentences by topic, any danger words, and what to ask.
 
 Staff reply with a tap. The answer fills the customer's side in large text and in ASL. If staff type "We will call your name", SignDesk warns that this relies on hearing.
 
@@ -33,7 +33,7 @@ Turns are shown with a pulsing edge, never a sound. "I want an interpreter" and 
 Everything. SignDesk was started from an empty folder during the Submission Period. New work:
 
 - The signer-approves-first flow, with line-by-line fixes that can go back to Sign-Speak as feedback.
-- Rules that turn approved ASL translations into an intake card for three places. They never drop a danger word, quote what they do not fully understand, keep allergies apart from medicines, and add later answers to the same card.
+- Rules that turn approved ASL translations into an intake card for three places. It quotes the customer word for word, so a correction never leaves a wrong fact behind. A danger word the rules know always raises an alert.
 - A reply composer that warns about hearing assumptions, jargon and long sentences.
 - A typed Sign-Speak client that runs through our server, straight from the browser, or against a simulator.
 - A camera recorder with a framing guide, a low-light warning and a visual countdown.
