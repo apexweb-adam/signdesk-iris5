@@ -17,13 +17,12 @@ import { Transcript } from './components/Transcript.tsx';
 const recordedReplies: Record<string, { file: string }> = recorded.replies;
 const recordedScenarios: Record<string, unknown> = recorded.scenarios;
 
-const toBase64 = (blob: Blob) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
-    reader.onerror = () => reject(new SignSpeakError('unreadable_file', 'This file could not be read.'));
-    reader.readAsDataURL(blob);
-  });
+const toBase64 = async (blob: Blob) => {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+};
 
 export function App() {
   const [session, dispatch] = useReducer(reduce, emptySession);

@@ -72,7 +72,7 @@ it('live: checks a key, signs the sample, reads it back, and shares fixes only w
     const url = String(input);
     calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null, headers: (init?.headers ?? {}) as Record<string, string> });
     if (url.endsWith('/api/config')) return json({ app: 'signdesk', serverKey: false });
-    if (url.includes('samples/')) return new Response(new Blob(['video'], { type: 'video/mp4' }), { headers: { 'content-type': 'video/mp4' } });
+    if (url.includes('samples/')) return new Response(new Uint8Array([0, 0, 0, 24]), { headers: { 'content-type': 'video/mp4' } });
     if (url.endsWith('/models')) return json({ data: [] });
     if (url.endsWith('/feedback')) return json({ id: 'fb' }, 201);
     if (url.includes('/sign/generations')) return json({ id: 'slggen_1', status: 'completed', model: 'slg.3.md', output: { file_id: 'f', url: 'https://media.example/a.mp4?sig=1', expires_at: 1 } }, 202);
