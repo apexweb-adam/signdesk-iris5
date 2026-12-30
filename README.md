@@ -4,7 +4,9 @@ A sign-first counter for pharmacies, clinics and transit desks. The customer sig
 
 Built on [Sign-Speak IRIS 5](https://docs.sign-speak.com) for The IRIS 5 Hackathon.
 
-**Try it: https://apexweb-adam.github.io/signdesk-iris5/** (no sign-up, no install)
+**Try it live on IRIS 5: https://signdesk-iris5.2-31-119-135.sslip.io/** (no sign-up, no key needed)
+
+The same build on GitHub Pages, https://apexweb-adam.github.io/signdesk-iris5/, has no server, so it plays the recorded runs and says so.
 
 ![The customer checks the words before staff see them](docs/confirm.png)
 
@@ -16,7 +18,7 @@ Built on [Sign-Speak IRIS 5](https://docs.sign-speak.com) for The IRIS 5 Hackath
 
 You do not need to know ASL. Open **API inspector** to see the calls.
 
-Without a key the samples are simulated, and the screen says so. SignDesk never makes up a translation for a video it cannot read. Record yourself in demo mode and it tells you a key is needed.
+On the live host every sample, camera clip and upload goes to IRIS 5 through the SignDesk server, and the screen says "Translated by IRIS 5". On a static host without a key the samples replay recorded IRIS 5 runs, labelled "Recorded IRIS 5 run". SignDesk never makes up a translation for a video it cannot read. Record yourself in demo mode and it tells you a key is needed.
 
 ### Run it live on IRIS 5
 
@@ -72,7 +74,7 @@ One typed client runs against all three, so the demo uses the code a live key us
 - [`server/app.ts`](server/app.ts): the proxy. Forwards eight routes and two model families, limits calls per address, accepts only this app's own requests and jobs on a shared key, passes `request-id` back, and logs nothing. It has no login, so put your own access control in front before you host it with a server key.
 - [`src/`](src): the interface. React, with no other runtime library.
 
-`npm run record-samples` uses a key to replace the placeholder sample clips with avatar signing and the words IRIS 5 returned for it.
+`npm run record-samples` uses a key to replace the placeholder sample clips with avatar signing and the words IRIS 5 returned for it. This was done on December 30, 2026: the three samples are Sign-Speak avatar signing, and demo mode replays the recorded IRIS 5 results, labelled "Recorded IRIS 5 run". The thirteen staff replies are avatar videos too.
 
 ## Accessibility
 
@@ -102,7 +104,7 @@ The integration tests run against a strict stand-in written from Sign-Speak's pu
 
 - IRIS 5 can be wrong. That is why the signer checks every line.
 - The rules read English phrases they know, and miss a danger said in words that are not on their lists. The topic at the top and the next steps are a guess from those phrases, so staff should read the sentences. "No alert" means no known danger words, not that the customer is fine.
-- Live calls have been tested against Sign-Speak's published contract, not yet with a real key.
+- Live calls were run with a real key on December 30, 2026. Job ids, latency and outputs are in [`docs/live-evidence/`](docs/live-evidence/README.md).
 - The interface has not been tested with Deaf customers at a real counter yet. That is the next step, and it should shape what changes.
 
 ## Credits

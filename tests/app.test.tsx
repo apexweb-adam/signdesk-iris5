@@ -28,7 +28,9 @@ it('demo: sample, check, approve, reply, answer', async () => {
   render(<App />);
   await user.click(screen.getByRole('button', { name: /refill before it runs out/i }));
   await screen.findByRole('heading', { name: 'Is this what you signed?' }, { timeout: 8000 });
-  expect(screen.getAllByText(/Simulated demo, not IRIS 5 output/).length).toBeGreaterThan(0);
+  // The bundled samples carry a recorded IRIS 5 run, labelled as recorded, never as live.
+  expect(screen.getAllByText(/Recorded IRIS 5 run/).length).toBeGreaterThan(0);
+  expect(screen.queryByText(/Translated by IRIS 5/)).toBeNull();
   expect(staff().queryByText(/lisinopril/)).toBeNull();
 
   await user.click(screen.getByRole('button', { name: /fix line 3/i }));
@@ -70,6 +72,7 @@ it('live: checks a key, signs the sample, reads it back, and shares fixes only w
     const url = String(input);
     calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null, headers: (init?.headers ?? {}) as Record<string, string> });
     if (url.endsWith('/api/config')) return json({ app: 'signdesk', serverKey: false });
+    if (url.includes('samples/')) return new Response(new Blob(['video'], { type: 'video/mp4' }), { headers: { 'content-type': 'video/mp4' } });
     if (url.endsWith('/models')) return json({ data: [] });
     if (url.endsWith('/feedback')) return json({ id: 'fb' }, 201);
     if (url.includes('/sign/generations')) return json({ id: 'slggen_1', status: 'completed', model: 'slg.3.md', output: { file_id: 'f', url: 'https://media.example/a.mp4?sig=1', expires_at: 1 } }, 202);
@@ -86,7 +89,10 @@ it('live: checks a key, signs the sample, reads it back, and shares fixes only w
   await user.click(screen.getByRole('button', { name: /refill before it runs out/i }));
   await screen.findByRole('heading', { name: 'Is this what you signed?' });
   const translation = calls.find((call) => call.url.endsWith('/sign/translations'))!;
-  expect(translation.body).toMatchObject({ model: 'iris.5.glance', input: { url: 'https://media.example/a.mp4?sig=1' } });
+  // A recorded sample is already avatar signing, so live mode translates that clip and spends no generation.
+  expect(translation.body).toMatchObject({ model: 'iris.5.glance', input: { mime_type: 'video/mp4' } });
+  expect(typeof translation.body.input.data).toBe('string');
+  expect(calls.some((call) => call.url.endsWith('/sign/generations'))).toBe(false);
   expect(translation.headers['x-signspeak-key']).toBe(TEST_KEY);
 
   await user.click(screen.getByRole('button', { name: /fix line 2/i }));

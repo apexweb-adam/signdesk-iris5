@@ -22,6 +22,8 @@ export interface AppOptions {
   /** Polls, cancels and model lists per client address per minute. */
   readsPerMinute?: number;
   now?: () => number;
+  /** Creates on the shared server key by everyone together, per rolling day. Protects the account quota on a public host. */
+  sharedCreatesPerDay?: number;
 }
 
 const MAX_BODY = 70 * 1024 * 1024; // a 50 MB clip as base64, plus JSON
@@ -119,7 +121,7 @@ function checkCreate(path: string, body: Buffer, shared: boolean, madeHere: Set<
 export function createApp(options: AppOptions = {}) {
   const {
     apiKey, staticDir, upstream = SIGN_SPEAK_BASE, fetch: send = globalThis.fetch,
-    timeoutMs = 60_000, createsPerMinute = 20, readsPerMinute = 300, now = Date.now,
+    timeoutMs = 60_000, createsPerMinute = 20, readsPerMinute = 300, now = Date.now, sharedCreatesPerDay = 400,
   } = options;
   const windows = new Map<string, { until: number; count: number }>();
 
@@ -136,6 +138,24 @@ export function createApp(options: AppOptions = {}) {
         madeHere.delete(oldest);
       }
     } catch { /* Not JSON: nothing to remember. */ }
+  };
+
+  // Everyone together, on the shared key only. A visitor's own key is not counted here.
+  let sharedDay = { until: 0, count: 0 };
+  const limitShared = () => {
+    const at = now();
+    if (sharedDay.until <= at) sharedDay = { until: at + 86_400_000, count: 0 };
+    if (++sharedDay.count > sharedCreatesPerDay) throw new HttpError(429, 'rate_limited', 'The shared live demo has used its calls for today. Add your own Sign-Speak key to keep going.');
+  };
+
+  /** Behind a reverse proxy on this machine, the visitor's address is the one the proxy wrote. */
+  const clientOf = (req: IncomingMessage) => {
+    const peer = req.socket.remoteAddress ?? 'unknown';
+    const forwarded = req.headers['x-forwarded-for'];
+    if ((peer === '127.0.0.1' || peer === '::1' || peer === '::ffff:127.0.0.1') && typeof forwarded === 'string' && forwarded.trim()) {
+      return forwarded.split(',')[0]!.trim();
+    }
+    return peer;
   };
 
   const limit = (kind: 'create' | 'read', client: string) => {
@@ -159,7 +179,8 @@ export function createApp(options: AppOptions = {}) {
     }
     const key = own ? String(own) : apiKey;
     if (!key) throw new HttpError(401, 'missing_api_key', 'No Sign-Speak key is set.');
-    limit(route.creates ? 'create' : 'read', req.socket.remoteAddress ?? 'unknown');
+    limit(route.creates ? 'create' : 'read', clientOf(req));
+    if (route.creates && !own && apiKey) limitShared();
 
     // A shared key reads and cancels only the jobs that were made here.
     const [, , kind = '', jobId] = path.split('/');

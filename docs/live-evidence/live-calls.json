@@ -1,0 +1,1121 @@
+[
+  {
+    "at": "2026-12-30T08:59:51.979Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_d1b80ac78a02424db0d8aea08c8ff489",
+    "status": 200,
+    "ms": 829,
+    "requestId": "req_0e19ba8b4ec845e1857a143b923eb300",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": 1798621150,
+      "confidence": 0.9884383976550416,
+      "created_at": 1798621127,
+      "error": null,
+      "id": "slrtx_d1b80ac78a02424db0d8aea08c8ff489",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [
+        {
+          "end": 2.167,
+          "id": "seg_2b3087918c4a4f5d8aec2a33e4ea222c",
+          "start": 1,
+          "text": "Books."
+        },
+        {
+          "end": 10.367,
+          "id": "seg_f075dad99db44cb3b112d3a4b83e46f8",
+          "start": 5.067,
+          "text": "My daughter and I read a book every day."
+        },
+        {
+          "end": 12.933,
+          "id": "seg_ec36a4a8e5a34a37bf8915c93111a63c",
+          "start": 11.5,
+          "text": "B-O-K."
+        }
+      ],
+      "sign_language": "ase",
+      "started_at": 1798621128,
+      "status": "completed",
+      "text": "Books. My daughter and I read a book every day. B-O-K.",
+      "usage": {
+        "input_seconds": 13.967
+      }
+    },
+    "headers": {
+      "request-id": "req_0e19ba8b4ec845e1857a143b923eb300",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "581",
+      "x-ratelimit-reset-requests": "8s"
+    }
+  },
+  {
+    "at": "2026-12-30T08:59:52.808Z",
+    "method": "GET",
+    "path": "/sign/generations/slggen_fd811e3b79bb4ec0bd30530490108f7f",
+    "status": 200,
+    "ms": 658,
+    "requestId": "req_d27100b5a95840ff91938678c0c0111f",
+    "request": null,
+    "response": {
+      "avatar": "default-female",
+      "background": "original",
+      "background_color": null,
+      "completed_at": 1798621156,
+      "created_at": 1798621153,
+      "error": null,
+      "id": "slggen_fd811e3b79bb4ec0bd30530490108f7f",
+      "metadata": null,
+      "model": "slg.3.md",
+      "object": "sign.generation",
+      "output": {
+        "duration_sec": 2.4,
+        "expires_at": 1798624793,
+        "file_id": "file_971a0d247dbb4488aad1419f8466e2dd",
+        "mime_type": "video/mp4",
+        "url": "https://sign-speak-shared-tenancy-requests.s3.us-east-1.amazonaws.com/v1/outputs/file_971a0d247dbb4488aad1419f8466e2dd.mp4?<signature removed>"
+      },
+      "segments": [
+        {
+          "end": 2.4,
+          "id": "seg_a0e59107c9dd4d46a384f60e6bd7fbba",
+          "start": 0,
+          "text": "Your refill will be ready in 20 minutes."
+        }
+      ],
+      "size": "720p",
+      "started_at": 1798621153,
+      "status": "completed",
+      "usage": {
+        "input_seconds": 2.4
+      }
+    },
+    "headers": {
+      "request-id": "req_d27100b5a95840ff91938678c0c0111f",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "580",
+      "x-ratelimit-reset-requests": "7s"
+    }
+  },
+  {
+    "at": "2026-12-30T08:59:53.690Z",
+    "method": "GET",
+    "path": "/sign/generations/slggen_d5151c9f75a94dd7bb21fc39253277d1",
+    "status": 200,
+    "ms": 241,
+    "requestId": "req_f03077da381f4fda9db2c5b4e94fa672",
+    "request": null,
+    "response": {
+      "avatar": "default-female",
+      "background": "original",
+      "background_color": null,
+      "completed_at": 1798621166,
+      "created_at": 1798621157,
+      "error": null,
+      "id": "slggen_d5151c9f75a94dd7bb21fc39253277d1",
+      "metadata": null,
+      "model": "slg.3.md",
+      "object": "sign.generation",
+      "output": {
+        "duration_sec": 9.775,
+        "expires_at": 1798624793,
+        "file_id": "file_1f0523d30d1b4032a11a3ccdc3c8f5d6",
+        "mime_type": "video/mp4",
+        "url": "https://sign-speak-shared-tenancy-requests.s3.us-east-1.amazonaws.com/v1/outputs/file_1f0523d30d1b4032a11a3ccdc3c8f5d6.mp4?<signature removed>"
+      },
+      "segments": [
+        {
+          "end": 9.775,
+          "id": "seg_8b78f734f41547adb8101199cd7923df",
+          "start": 0,
+          "text": "Hi, I am Deaf. I need to refill my lisinopril, 10 milligrams. I have two pills left. I am allergic to penicillin. Please text me when it is ready."
+        }
+      ],
+      "size": "720p",
+      "started_at": 1798621158,
+      "status": "completed",
+      "usage": {
+        "input_seconds": 9.775
+      }
+    },
+    "headers": {
+      "request-id": "req_f03077da381f4fda9db2c5b4e94fa672",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "579",
+      "x-ratelimit-reset-requests": "7s"
+    }
+  },
+  {
+    "at": "2026-12-30T08:59:54.236Z",
+    "method": "GET",
+    "path": "/sign/generations/slggen_d5151c9f75a94dd7bb21fc39253277d1",
+    "status": 200,
+    "ms": 241,
+    "requestId": "req_fd66076abb104dd18a3b3bdab154757a",
+    "request": null,
+    "response": {
+      "avatar": "default-female",
+      "background": "original",
+      "background_color": null,
+      "completed_at": 1798621166,
+      "created_at": 1798621157,
+      "error": null,
+      "id": "slggen_d5151c9f75a94dd7bb21fc39253277d1",
+      "metadata": null,
+      "model": "slg.3.md",
+      "object": "sign.generation",
+      "output": {
+        "duration_sec": 9.775,
+        "expires_at": 1798624794,
+        "file_id": "file_1f0523d30d1b4032a11a3ccdc3c8f5d6",
+        "mime_type": "video/mp4",
+        "url": "https://sign-speak-shared-tenancy-requests.s3.us-east-1.amazonaws.com/v1/outputs/file_1f0523d30d1b4032a11a3ccdc3c8f5d6.mp4?<signature removed>"
+      },
+      "segments": [
+        {
+          "end": 9.775,
+          "id": "seg_8b78f734f41547adb8101199cd7923df",
+          "start": 0,
+          "text": "Hi, I am Deaf. I need to refill my lisinopril, 10 milligrams. I have two pills left. I am allergic to penicillin. Please text me when it is ready."
+        }
+      ],
+      "size": "720p",
+      "started_at": 1798621158,
+      "status": "completed",
+      "usage": {
+        "input_seconds": 9.775
+      }
+    },
+    "headers": {
+      "request-id": "req_fd66076abb104dd18a3b3bdab154757a",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "578",
+      "x-ratelimit-reset-requests": "6s"
+    }
+  },
+  {
+    "at": "2026-12-30T08:59:54.477Z",
+    "method": "POST",
+    "path": "/sign/translations",
+    "status": 202,
+    "ms": 337,
+    "requestId": "req_934c1f30b054471b81941733fde4fc0b",
+    "request": {
+      "model": "iris.5.glance",
+      "input": {
+        "url": "https://sign-speak-shared-tenancy-requests.s3.us-east-1.amazonaws.com/v1/outputs/file_1f0523d30d1b4032a11a3ccdc3c8f5d6.mp4?<signature removed>"
+      },
+      "hint": "A Deaf customer at a pharmacy counter: prescriptions, refills, medication names, doses, allergies.",
+      "response_format": "json"
+    },
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621194,
+      "error": null,
+      "id": "slrtx_faeaa2fd81654556b9584c14db05afe2",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": null,
+      "status": "queued",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_934c1f30b054471b81941733fde4fc0b",
+      "x-ratelimit-limit-input-seconds": "36000",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-input-seconds": "35973.858",
+      "x-ratelimit-remaining-requests": "577",
+      "x-ratelimit-reset-input-seconds": "2591957s",
+      "x-ratelimit-reset-requests": "6s"
+    }
+  },
+  {
+    "at": "2026-12-30T08:59:55.515Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_faeaa2fd81654556b9584c14db05afe2",
+    "status": 200,
+    "ms": 242,
+    "requestId": "req_683e783115eb47a2a20164d018a7fcd5",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621194,
+      "error": null,
+      "id": "slrtx_faeaa2fd81654556b9584c14db05afe2",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621194,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_683e783115eb47a2a20164d018a7fcd5",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "576",
+      "x-ratelimit-reset-requests": "5s"
+    }
+  },
+  {
+    "at": "2026-12-30T08:59:56.739Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_faeaa2fd81654556b9584c14db05afe2",
+    "status": 200,
+    "ms": 241,
+    "requestId": "req_ba1b32db2692428f8e4523a593c67de6",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621194,
+      "error": null,
+      "id": "slrtx_faeaa2fd81654556b9584c14db05afe2",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621194,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_ba1b32db2692428f8e4523a593c67de6",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "575",
+      "x-ratelimit-reset-requests": "4s"
+    }
+  },
+  {
+    "at": "2026-12-30T08:59:58.351Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_faeaa2fd81654556b9584c14db05afe2",
+    "status": 200,
+    "ms": 242,
+    "requestId": "req_9d686c429d2844f69edda72a3177513a",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621194,
+      "error": null,
+      "id": "slrtx_faeaa2fd81654556b9584c14db05afe2",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621194,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_9d686c429d2844f69edda72a3177513a",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "574",
+      "x-ratelimit-reset-requests": "2s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:00.513Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_faeaa2fd81654556b9584c14db05afe2",
+    "status": 200,
+    "ms": 236,
+    "requestId": "req_87642f187a9044af84dc8b38fd4876f3",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621194,
+      "error": null,
+      "id": "slrtx_faeaa2fd81654556b9584c14db05afe2",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621194,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_87642f187a9044af84dc8b38fd4876f3",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "599",
+      "x-ratelimit-reset-requests": "60s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:03.438Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_faeaa2fd81654556b9584c14db05afe2",
+    "status": 200,
+    "ms": 273,
+    "requestId": "req_7dc24270396a41fab0d6ecd7423576ba",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621194,
+      "error": null,
+      "id": "slrtx_faeaa2fd81654556b9584c14db05afe2",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621194,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_7dc24270396a41fab0d6ecd7423576ba",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "598",
+      "x-ratelimit-reset-requests": "57s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:06.712Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_faeaa2fd81654556b9584c14db05afe2",
+    "status": 200,
+    "ms": 285,
+    "requestId": "req_5a20468001f547678696afa9e0650df2",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621194,
+      "error": null,
+      "id": "slrtx_faeaa2fd81654556b9584c14db05afe2",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621194,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_5a20468001f547678696afa9e0650df2",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "597",
+      "x-ratelimit-reset-requests": "54s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:09.999Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_faeaa2fd81654556b9584c14db05afe2",
+    "status": 200,
+    "ms": 262,
+    "requestId": "req_89d2cb3f14ff4135ab4faf662d1fa4e2",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621194,
+      "error": null,
+      "id": "slrtx_faeaa2fd81654556b9584c14db05afe2",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621194,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_89d2cb3f14ff4135ab4faf662d1fa4e2",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "596",
+      "x-ratelimit-reset-requests": "50s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:13.263Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_faeaa2fd81654556b9584c14db05afe2",
+    "status": 200,
+    "ms": 238,
+    "requestId": "req_a237b24e7429403ab59ea1de3897ae12",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621194,
+      "error": null,
+      "id": "slrtx_faeaa2fd81654556b9584c14db05afe2",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621194,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_a237b24e7429403ab59ea1de3897ae12",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "595",
+      "x-ratelimit-reset-requests": "47s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:16.503Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_faeaa2fd81654556b9584c14db05afe2",
+    "status": 200,
+    "ms": 242,
+    "requestId": "req_9501f5a2c1fa4ceeb610a7e20b691824",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621194,
+      "error": null,
+      "id": "slrtx_faeaa2fd81654556b9584c14db05afe2",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621194,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_9501f5a2c1fa4ceeb610a7e20b691824",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "594",
+      "x-ratelimit-reset-requests": "44s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:19.747Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_faeaa2fd81654556b9584c14db05afe2",
+    "status": 200,
+    "ms": 239,
+    "requestId": "req_0d638f582f474a119c44a7c87b7d5312",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621194,
+      "error": null,
+      "id": "slrtx_faeaa2fd81654556b9584c14db05afe2",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621194,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_0d638f582f474a119c44a7c87b7d5312",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "593",
+      "x-ratelimit-reset-requests": "41s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:22.990Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_faeaa2fd81654556b9584c14db05afe2",
+    "status": 200,
+    "ms": 236,
+    "requestId": "req_c9319660b0d345c8ba3f667876122650",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621194,
+      "error": null,
+      "id": "slrtx_faeaa2fd81654556b9584c14db05afe2",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621194,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_c9319660b0d345c8ba3f667876122650",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "592",
+      "x-ratelimit-reset-requests": "37s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:26.228Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_faeaa2fd81654556b9584c14db05afe2",
+    "status": 200,
+    "ms": 234,
+    "requestId": "req_be88488adbe44ed69f4b4f8cfe1e446d",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": 1798621224,
+      "confidence": 0.8403824826558011,
+      "created_at": 1798621194,
+      "error": null,
+      "id": "slrtx_faeaa2fd81654556b9584c14db05afe2",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [
+        {
+          "end": 1.067,
+          "id": "seg_7b6c08fa09dc4929a8192218be625809",
+          "start": 0.3,
+          "text": "Hello, I'm Deaf."
+        },
+        {
+          "end": 5.2,
+          "id": "seg_b8b5113020ab4c43bf66b314c437e746",
+          "start": 1.233,
+          "text": "I need to refill my Lion Cop Rill, 10 milligrams."
+        },
+        {
+          "end": 6.133,
+          "id": "seg_7227e697d1e8455b8b68d76d6a827102",
+          "start": 5.367,
+          "text": "I have two refills left."
+        },
+        {
+          "end": 7.867,
+          "id": "seg_132c42be9e804e05a6420b3d95b30acf",
+          "start": 6.3,
+          "text": "I'm allergic to penicillin."
+        },
+        {
+          "end": 9.733,
+          "id": "seg_589a1c00ecd1442b8f74530da896c6ea",
+          "start": 8.033,
+          "text": "Please text me when it's ready."
+        }
+      ],
+      "sign_language": "ase",
+      "started_at": 1798621194,
+      "status": "completed",
+      "text": "Hello, I'm Deaf. I need to refill my Lion Cop Rill, 10 milligrams. I have two refills left. I'm allergic to penicillin. Please text me when it's ready.",
+      "usage": {
+        "input_seconds": 9.8
+      }
+    },
+    "headers": {
+      "request-id": "req_be88488adbe44ed69f4b4f8cfe1e446d",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "591",
+      "x-ratelimit-reset-requests": "34s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:26.462Z",
+    "method": "POST",
+    "path": "/feedback",
+    "status": 201,
+    "ms": 712,
+    "requestId": "req_f68703358a454669af16735abe25a1c4",
+    "request": {
+      "segment_id": "seg_7b6c08fa09dc4929a8192218be625809",
+      "rating": "good"
+    },
+    "response": {
+      "id": "fb_06b116055aaa41f7b95411a7d07291b6",
+      "object": "feedback",
+      "segment_id": "seg_7b6c08fa09dc4929a8192218be625809",
+      "created_at": 1798621227
+    },
+    "headers": {
+      "request-id": "req_f68703358a454669af16735abe25a1c4",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "590",
+      "x-ratelimit-reset-requests": "33s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:27.175Z",
+    "method": "POST",
+    "path": "/sign/translations",
+    "status": 202,
+    "ms": 862,
+    "requestId": "req_ad3cf88c460f4a5598f5e08d04e17d4f",
+    "request": {
+      "model": "iris.5.glance",
+      "input": {
+        "data": "<base64 video, 812 KB>",
+        "mime_type": "video/mp4"
+      },
+      "response_format": "json"
+    },
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621227,
+      "error": null,
+      "id": "slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": null,
+      "status": "queued",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_ad3cf88c460f4a5598f5e08d04e17d4f",
+      "x-ratelimit-limit-input-seconds": "36000",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-input-seconds": "35964.058",
+      "x-ratelimit-remaining-requests": "589",
+      "x-ratelimit-reset-input-seconds": "2591923s",
+      "x-ratelimit-reset-requests": "33s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:28.740Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+    "status": 200,
+    "ms": 241,
+    "requestId": "req_bb7fe1a290d94adcaeda5502186af12d",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621227,
+      "error": null,
+      "id": "slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621227,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_bb7fe1a290d94adcaeda5502186af12d",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "588",
+      "x-ratelimit-reset-requests": "32s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:29.960Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+    "status": 200,
+    "ms": 237,
+    "requestId": "req_d2dbc3c041904e38a13f3e6ce8eb3f70",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621227,
+      "error": null,
+      "id": "slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621227,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_d2dbc3c041904e38a13f3e6ce8eb3f70",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "587",
+      "x-ratelimit-reset-requests": "30s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:31.582Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+    "status": 200,
+    "ms": 250,
+    "requestId": "req_2bf203ca713f47cab8e91bafe178f92b",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621227,
+      "error": null,
+      "id": "slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621227,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_2bf203ca713f47cab8e91bafe178f92b",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "586",
+      "x-ratelimit-reset-requests": "29s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:33.766Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+    "status": 200,
+    "ms": 237,
+    "requestId": "req_1672728085ce4068a4d9accdb365d3f1",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621227,
+      "error": null,
+      "id": "slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621227,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_1672728085ce4068a4d9accdb365d3f1",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "585",
+      "x-ratelimit-reset-requests": "27s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:36.700Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+    "status": 200,
+    "ms": 237,
+    "requestId": "req_8898e9fe5ffb4472b06bb06ff0ce2daf",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621227,
+      "error": null,
+      "id": "slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621227,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_8898e9fe5ffb4472b06bb06ff0ce2daf",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "584",
+      "x-ratelimit-reset-requests": "24s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:39.939Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+    "status": 200,
+    "ms": 247,
+    "requestId": "req_3f42613a876249e7af6bb21414c963b4",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621227,
+      "error": null,
+      "id": "slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621227,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_3f42613a876249e7af6bb21414c963b4",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "583",
+      "x-ratelimit-reset-requests": "20s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:43.188Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+    "status": 200,
+    "ms": 241,
+    "requestId": "req_c8335bb695af4525950fc9eb4fb847e8",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621227,
+      "error": null,
+      "id": "slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621227,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_c8335bb695af4525950fc9eb4fb847e8",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "582",
+      "x-ratelimit-reset-requests": "17s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:46.431Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+    "status": 200,
+    "ms": 236,
+    "requestId": "req_c626f2ef48e646c1ac50597616837e69",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621227,
+      "error": null,
+      "id": "slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621227,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_c626f2ef48e646c1ac50597616837e69",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "581",
+      "x-ratelimit-reset-requests": "14s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:49.668Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+    "status": 200,
+    "ms": 241,
+    "requestId": "req_f207f7c29739405ab5c15568b4ba922e",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": null,
+      "confidence": null,
+      "created_at": 1798621227,
+      "error": null,
+      "id": "slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [],
+      "sign_language": "ase",
+      "started_at": 1798621227,
+      "status": "in_progress",
+      "text": null,
+      "usage": null
+    },
+    "headers": {
+      "request-id": "req_f207f7c29739405ab5c15568b4ba922e",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "580",
+      "x-ratelimit-reset-requests": "11s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:52.920Z",
+    "method": "GET",
+    "path": "/sign/translations/slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+    "status": 200,
+    "ms": 239,
+    "requestId": "req_511ba07b121240699b607d9dc6feb43d",
+    "request": null,
+    "response": {
+      "caption_file": null,
+      "completed_at": 1798621250,
+      "confidence": 0.7626126495005394,
+      "created_at": 1798621227,
+      "error": null,
+      "id": "slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+      "language": "en",
+      "metadata": null,
+      "model": "iris.5.glance",
+      "object": "sign.translation",
+      "segments": [
+        {
+          "end": 7.333,
+          "id": "seg_61b87864ac5241ea9bfc54102069009e",
+          "start": 0.3,
+          "text": "Children and adults respond to COVID-19 differently."
+        }
+      ],
+      "sign_language": "ase",
+      "started_at": 1798621227,
+      "status": "completed",
+      "text": "Children and adults respond to COVID-19 differently.",
+      "usage": {
+        "input_seconds": 14.033
+      }
+    },
+    "headers": {
+      "request-id": "req_511ba07b121240699b607d9dc6feb43d",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "579",
+      "x-ratelimit-reset-requests": "7s"
+    }
+  },
+  {
+    "at": "2026-12-30T09:00:53.159Z",
+    "method": "GET",
+    "path": "/usage?start_time=1796029253",
+    "status": 200,
+    "ms": 775,
+    "requestId": "req_7ceb7a3bcd5e48189039a72f607ae5b3",
+    "request": null,
+    "response": {
+      "data": [
+        {
+          "api_key": null,
+          "credits": 0.64,
+          "end_time": 1798675200,
+          "input_seconds": 49.975,
+          "line": null,
+          "modality": null,
+          "model": null,
+          "requests": 5,
+          "reviewed_seconds": 0,
+          "start_time": 1798588800
+        }
+      ],
+      "object": "usage_report",
+      "quota": {
+        "input_seconds": {
+          "limit_seconds": 36000,
+          "used_seconds": 49.975
+        },
+        "period": "rolling_30d",
+        "reviewed_seconds": {
+          "limit_seconds": null,
+          "used_seconds": 0
+        }
+      }
+    },
+    "headers": {
+      "request-id": "req_7ceb7a3bcd5e48189039a72f607ae5b3",
+      "x-ratelimit-limit-requests": "600",
+      "x-ratelimit-remaining-requests": "578",
+      "x-ratelimit-reset-requests": "7s"
+    }
+  }
+]

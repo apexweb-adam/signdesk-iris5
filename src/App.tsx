@@ -38,6 +38,9 @@ export function App() {
   const [typed, setTyped] = useState(false);
   const inspectorButton = useRef<HTMLButtonElement>(null);
   const { client, live } = api;
+  // The first click can land before ./api/config answers. Wait for it, so a live server is never mistaken for demo mode.
+  const latest = useRef({ client, live, backend: api.backend });
+  latest.current = { client, live, backend: api.backend };
 
   const run = useCallback(async (clip: Clip) => {
     running.current?.abort();
@@ -46,6 +49,9 @@ export function App() {
     const { signal } = controller;
     const started = performance.now();
     dispatch({ type: 'work', clip });
+    while (latest.current.backend === 'checking' && !signal.aborted) await new Promise((resolve) => setTimeout(resolve, 20));
+    if (signal.aborted) return;
+    const { client, live } = latest.current;
     const onStatus = (status: string) => {
       if (!signal.aborted && (status === 'queued' || status === 'in_progress')) dispatch({ type: 'step', step: status });
     };

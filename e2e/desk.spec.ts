@@ -24,7 +24,7 @@ test('one click from landing to a request card, then a giant reply', async ({ pa
   await page.getByRole('button', { name: /Refill before it runs out/ }).click();
   await expect(page.getByRole('heading', { name: 'Is this what you signed?' })).toBeVisible();
   expect(Date.now() - started).toBeLessThan(10_000);
-  await expect(staff(page).getByText('lisinopril')).toHaveCount(0);
+  await expect(staff(page).getByText('penicillin')).toHaveCount(0);
   await check(page);
   await page.screenshot({ path: info.outputPath('2-confirm.png'), fullPage: true });
 
@@ -47,16 +47,16 @@ test('one click from landing to a request card, then a giant reply', async ({ pa
   await customer(page).getByRole('button', { name: 'Show staff' }).click();
   const card = staff(page).getByRole('article', { name: 'Request card' });
   await expect(card.getByText('May 4, 1988')).toBeVisible();
-  await expect(card.locator('q', { hasText: 'I need to refill my lisinopril, 10 milligrams.' })).toBeVisible();
-  await expect(card.locator('mark', { hasText: 'lisinopril' })).toBeVisible();
+  await expect(card.locator('q', { hasText: "I'm allergic to penicillin." })).toBeVisible();
+  await expect(card.locator('mark', { hasText: 'penicillin' })).toBeVisible();
   await staff(page).getByRole('button', { name: 'End visit and erase' }).click();
-  await expect(page.getByText('lisinopril')).toHaveCount(0);
+  await expect(page.getByText('penicillin')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
 test('every scenario and card works', async ({ page }, info) => {
   await page.goto('/');
-  for (const [name, heading] of [['Check in with a symptom', 'Appointment'], ['Missed the announcement', 'Trip change, delay or announcement']] as const) {
+  for (const [name, heading] of [['Check in with a symptom', 'Appointment'], ['Missed the announcement', 'General request']] as const) {
     await page.getByRole('button', { name: new RegExp(name) }).click();
     await page.getByRole('button', { name: 'Yes, show staff' }).click();
     await expect(staff(page).getByRole('heading', { name: heading })).toBeVisible();
@@ -159,7 +159,9 @@ test('the erase warning shows above a full-screen reply, and no press goes throu
 
   await customer(page).getByRole('button', { name: 'Show full screen' }).click();
   const inReply = page.getByRole('button', { name: 'Turn around' });
-  await expect(inReply).toBeFocused();
+  // A recorded reply has an ASL video, and the dialog focuses it first.
+  const replyVideo = page.locator('dialog.full video');
+  await expect(replyVideo).toBeFocused();
   await pressed();
   await warn();
   await check(page);
@@ -175,7 +177,7 @@ test('the erase warning shows above a full-screen reply, and no press goes throu
     }
     await page.keyboard.up(key);
     await expect(still, `released ${key}`).toHaveCount(0);
-    await expect(inReply, `after ${key}`).toBeFocused();
+    await expect(replyVideo, `after ${key}`).toBeFocused();
   }
   expect((await pressed()).filter((name) => name !== 'I am still here')).toEqual([]);
   // Back on Android closes the dialog without a key.
@@ -187,7 +189,7 @@ test('the erase warning shows above a full-screen reply, and no press goes throu
   await expect(inReply).toBeVisible();
 
   await page.clock.fastForward('06:30');
-  await expect(page.getByText('lisinopril')).toHaveCount(0);
+  await expect(page.getByText('penicillin')).toHaveCount(0);
   await expect(inReply).toHaveCount(0);
 });
 
@@ -204,11 +206,11 @@ test('a switch or screen reader answers the warning and is never locked out', as
   await expect(still).toBeFocused();
   await click(still);
   await expect(page.locator('dialog.idle')).toHaveCount(0);
-  await expect(page.getByText('lisinopril').first()).toBeVisible();
+  await expect(page.getByText('penicillin').first()).toBeVisible();
   // The tablet sleeps, and a wheel wakes it: only the clock moves, no timer runs.
   await page.clock.setFixedTime(await page.evaluate(() => Date.now() + 7 * 60_000));
   await page.mouse.wheel(0, 40);
-  await expect(page.getByText('lisinopril')).toHaveCount(0);
+  await expect(page.getByText('penicillin')).toHaveCount(0);
   await click(customer(page).getByRole('button', { name: 'Emergency' }));
   await expect(staff(page).getByRole('article', { name: 'Request card' })).toHaveClass(/emergency/);
 });
@@ -247,11 +249,11 @@ test('a held Space that wakes an overdue kiosk presses nothing on the fresh scre
   await page.goto('/');
   await page.getByRole('button', { name: /Refill before it runs out/ }).click();
   await page.getByRole('button', { name: 'Yes, show staff' }).click();
-  await expect(page.getByText('lisinopril').first()).toBeVisible();
+  await expect(page.getByText('penicillin').first()).toBeVisible();
   await page.getByRole('button', { name: 'API inspector' }).focus();
   await page.clock.setFixedTime(await page.evaluate(() => Date.now() + 7 * 60_000));
   await holdSpace(page);
-  await expect(page.getByText('lisinopril')).toHaveCount(0);
+  await expect(page.getByText('penicillin')).toHaveCount(0);
   await expect(page.getByText('No calls yet.')).toHaveCount(0);
 });
 

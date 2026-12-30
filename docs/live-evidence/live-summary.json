@@ -1,0 +1,187 @@
+{
+  "runs": [
+    {
+      "name": "translate real-book.mp4 (real signer, Richard Goodrow)",
+      "recoveredByGet": true,
+      "jobId": "slrtx_d1b80ac78a02424db0d8aea08c8ff489",
+      "status": "completed",
+      "model": "iris.5.glance",
+      "createdAt": "2026-12-30T08:58:47.000Z",
+      "jobSeconds": 23,
+      "text": "Books. My daughter and I read a book every day. B-O-K.",
+      "confidence": 0.9884383976550416,
+      "segments": [
+        {
+          "end": 2.167,
+          "id": "seg_2b3087918c4a4f5d8aec2a33e4ea222c",
+          "start": 1,
+          "text": "Books."
+        },
+        {
+          "end": 10.367,
+          "id": "seg_f075dad99db44cb3b112d3a4b83e46f8",
+          "start": 5.067,
+          "text": "My daughter and I read a book every day."
+        },
+        {
+          "end": 12.933,
+          "id": "seg_ec36a4a8e5a34a37bf8915c93111a63c",
+          "start": 11.5,
+          "text": "B-O-K."
+        }
+      ],
+      "usage": {
+        "input_seconds": 13.967
+      }
+    },
+    {
+      "name": "generate avatar: \"Your refill will be ready in 20 minutes.\"",
+      "recoveredByGet": true,
+      "jobId": "slggen_fd811e3b79bb4ec0bd30530490108f7f",
+      "status": "completed",
+      "model": "slg.3.md",
+      "createdAt": "2026-12-30T08:59:13.000Z",
+      "jobSeconds": 3,
+      "segments": [
+        {
+          "end": 2.4,
+          "id": "seg_a0e59107c9dd4d46a384f60e6bd7fbba",
+          "start": 0,
+          "text": "Your refill will be ready in 20 minutes."
+        }
+      ],
+      "outputFileId": "file_971a0d247dbb4488aad1419f8466e2dd",
+      "outputDurationSec": 2.4,
+      "usage": {
+        "input_seconds": 2.4
+      }
+    },
+    {
+      "name": "generate avatar: pharmacy refill script",
+      "recoveredByGet": true,
+      "jobId": "slggen_d5151c9f75a94dd7bb21fc39253277d1",
+      "status": "completed",
+      "model": "slg.3.md",
+      "createdAt": "2026-12-30T08:59:17.000Z",
+      "jobSeconds": 9,
+      "segments": [
+        {
+          "end": 9.775,
+          "id": "seg_8b78f734f41547adb8101199cd7923df",
+          "start": 0,
+          "text": "Hi, I am Deaf. I need to refill my lisinopril, 10 milligrams. I have two pills left. I am allergic to penicillin. Please text me when it is ready."
+        }
+      ],
+      "outputFileId": "file_1f0523d30d1b4032a11a3ccdc3c8f5d6",
+      "outputDurationSec": 9.775,
+      "usage": {
+        "input_seconds": 9.775
+      }
+    },
+    {
+      "name": "translate avatar pharmacy clip (sample flow, step 2)",
+      "jobId": "slrtx_faeaa2fd81654556b9584c14db05afe2",
+      "status": "completed",
+      "polls": 12,
+      "totalMs": 31985,
+      "text": "Hello, I'm Deaf. I need to refill my Lion Cop Rill, 10 milligrams. I have two refills left. I'm allergic to penicillin. Please text me when it's ready.",
+      "confidence": 0.8403824826558011,
+      "segments": [
+        {
+          "end": 1.067,
+          "id": "seg_7b6c08fa09dc4929a8192218be625809",
+          "start": 0.3,
+          "text": "Hello, I'm Deaf."
+        },
+        {
+          "end": 5.2,
+          "id": "seg_b8b5113020ab4c43bf66b314c437e746",
+          "start": 1.233,
+          "text": "I need to refill my Lion Cop Rill, 10 milligrams."
+        },
+        {
+          "end": 6.133,
+          "id": "seg_7227e697d1e8455b8b68d76d6a827102",
+          "start": 5.367,
+          "text": "I have two refills left."
+        },
+        {
+          "end": 7.867,
+          "id": "seg_132c42be9e804e05a6420b3d95b30acf",
+          "start": 6.3,
+          "text": "I'm allergic to penicillin."
+        },
+        {
+          "end": 9.733,
+          "id": "seg_589a1c00ecd1442b8f74530da896c6ea",
+          "start": 8.033,
+          "text": "Please text me when it's ready."
+        }
+      ],
+      "usage": {
+        "input_seconds": 9.8
+      },
+      "error": null
+    },
+    {
+      "name": "feedback: rating good on first segment of avatar pharmacy translation",
+      "status": 201,
+      "segmentId": "seg_7b6c08fa09dc4929a8192218be625809",
+      "response": {
+        "id": "fb_06b116055aaa41f7b95411a7d07291b6",
+        "object": "feedback",
+        "segment_id": "seg_7b6c08fa09dc4929a8192218be625809",
+        "created_at": 1798621227
+      }
+    },
+    {
+      "name": "translate real-cdc.mp4 (real signer, Amy E. Peterson, CDI)",
+      "jobId": "slrtx_e2f22e5c88264ab79fd782f24e7b8fa7",
+      "status": "completed",
+      "polls": 10,
+      "totalMs": 25985,
+      "text": "Children and adults respond to COVID-19 differently.",
+      "confidence": 0.7626126495005394,
+      "segments": [
+        {
+          "end": 7.333,
+          "id": "seg_61b87864ac5241ea9bfc54102069009e",
+          "start": 0.3,
+          "text": "Children and adults respond to COVID-19 differently."
+        }
+      ],
+      "usage": {
+        "input_seconds": 14.033
+      },
+      "error": null
+    }
+  ],
+  "usageAfter": {
+    "data": [
+      {
+        "api_key": null,
+        "credits": 0.64,
+        "end_time": 1798675200,
+        "input_seconds": 49.975,
+        "line": null,
+        "modality": null,
+        "model": null,
+        "requests": 5,
+        "reviewed_seconds": 0,
+        "start_time": 1798588800
+      }
+    ],
+    "object": "usage_report",
+    "quota": {
+      "input_seconds": {
+        "limit_seconds": 36000,
+        "used_seconds": 49.975
+      },
+      "period": "rolling_30d",
+      "reviewed_seconds": {
+        "limit_seconds": null,
+        "used_seconds": 0
+      }
+    }
+  }
+}

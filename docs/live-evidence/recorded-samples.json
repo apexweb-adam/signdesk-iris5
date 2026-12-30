@@ -1,0 +1,159 @@
+{
+  "scenarios": {
+    "pharmacy-refill": {
+      "file": "samples/pharmacy-refill.mp4",
+      "jobId": "slrtx_8053ed7d668248a698ac397c05710cf3",
+      "model": "iris.5.glance",
+      "recordedAt": "2026-12-30T09:09:11.514Z",
+      "text": "Hello, I'm Deaf. I need to refill my Lion Cop Rill, 10 milligrams. I have two refills left. I'm allergic to penicillin. Please text me when it's ready.",
+      "confidence": 0.8403824826558011,
+      "segments": [
+        {
+          "end": 1.067,
+          "id": "seg_4908b732f05948b58cf559b446a0e62b",
+          "start": 0.3,
+          "text": "Hello, I'm Deaf."
+        },
+        {
+          "end": 5.2,
+          "id": "seg_2df2b4dd962b46be9be9c31c76be4d70",
+          "start": 1.233,
+          "text": "I need to refill my Lion Cop Rill, 10 milligrams."
+        },
+        {
+          "end": 6.133,
+          "id": "seg_6f1f5ba536e64bf38d9cbc59e1cc090e",
+          "start": 5.367,
+          "text": "I have two refills left."
+        },
+        {
+          "end": 7.867,
+          "id": "seg_eed6f596e59d4877956b661b55896712",
+          "start": 6.3,
+          "text": "I'm allergic to penicillin."
+        },
+        {
+          "end": 9.733,
+          "id": "seg_f1cf1eacbc934201a439c8bc7f99fbb9",
+          "start": 8.033,
+          "text": "Please text me when it's ready."
+        }
+      ]
+    },
+    "clinic-intake": {
+      "file": "samples/clinic-intake.mp4",
+      "jobId": "slrtx_d8ca49629c314e3c8e0f6fa5f543773b",
+      "model": "iris.5.glance",
+      "recordedAt": "2026-12-30T09:09:55.919Z",
+      "text": "I have an appointment at 2:30 with my doctor. I've had a funny feeling for three days. I don't have a fever. I'm taking metformin. I want an ASL interpreter.",
+      "confidence": 0.943900215911833,
+      "segments": [
+        {
+          "end": 2.667,
+          "id": "seg_c412319357d64d0b9435b25d09934bf1",
+          "start": 0.3,
+          "text": "I have an appointment at 2:30 with my doctor."
+        },
+        {
+          "end": 5.867,
+          "id": "seg_7bd764caab8c46ebad76fc1ef29c8d3f",
+          "start": 3.233,
+          "text": "I've had a funny feeling for three days."
+        },
+        {
+          "end": 7.2,
+          "id": "seg_5ea04260700549d2ab3472285629aa4a",
+          "start": 6.033,
+          "text": "I don't have a fever."
+        },
+        {
+          "end": 8.8,
+          "id": "seg_dba38d1b57844252bd00d32efe77334a",
+          "start": 7.367,
+          "text": "I'm taking metformin."
+        },
+        {
+          "end": 10.267,
+          "id": "seg_5af6651717024827a6dcb98854234a5e",
+          "start": 8.967,
+          "text": "I want an ASL interpreter."
+        }
+      ]
+    },
+    "transit-help": {
+      "file": "samples/transit-help.mp4",
+      "jobId": "slrtx_9cd2aab1b7ad49c79ecc1ee171901b0c",
+      "model": "iris.5.glance",
+      "recordedAt": "2026-12-30T09:10:40.440Z",
+      "text": "My train to Albany was canceled, and I didn't hear the announcement. My mother is in the hospital there. I need to get there tonight. Which desk should I go to now?",
+      "confidence": 0.960618707828292,
+      "segments": [
+        {
+          "end": 4.133,
+          "id": "seg_cd7d8c60e6884caa91ecd36ba4f659d0",
+          "start": 0.3,
+          "text": "My train to Albany was canceled, and I didn't hear the announcement."
+        },
+        {
+          "end": 6.4,
+          "id": "seg_0d28a8d9b3f140db80e380deeaf93609",
+          "start": 4.567,
+          "text": "My mother is in the hospital there."
+        },
+        {
+          "end": 7.867,
+          "id": "seg_06c2159aa4f14e85a1e5b67a3bc68401",
+          "start": 6.7,
+          "text": "I need to get there tonight."
+        },
+        {
+          "end": 9.333,
+          "id": "seg_e79fda4288964fd0b5d4af359e257fdc",
+          "start": 8.033,
+          "text": "Which desk should I go to now?"
+        }
+      ]
+    }
+  },
+  "replies": {
+    "ready-20": {
+      "file": "samples/replies/ready-20.mp4"
+    },
+    "dob": {
+      "file": "samples/replies/dob.mp4"
+    },
+    "text-you": {
+      "file": "samples/replies/text-you.mp4"
+    },
+    "pharmacist": {
+      "file": "samples/replies/pharmacist.mp4"
+    },
+    "wait": {
+      "file": "samples/replies/wait.mp4"
+    },
+    "interpreter": {
+      "file": "samples/replies/interpreter.mp4"
+    },
+    "checked-in": {
+      "file": "samples/replies/checked-in.mp4"
+    },
+    "nurse-now": {
+      "file": "samples/replies/nurse-now.mp4"
+    },
+    "pain": {
+      "file": "samples/replies/pain.mp4"
+    },
+    "next-train": {
+      "file": "samples/replies/next-train.mp4"
+    },
+    "ticket-ok": {
+      "file": "samples/replies/ticket-ok.mp4"
+    },
+    "show-you": {
+      "file": "samples/replies/show-you.mp4"
+    },
+    "help-coming": {
+      "file": "samples/replies/help-coming.mp4"
+    }
+  }
+}

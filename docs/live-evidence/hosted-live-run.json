@@ -1,0 +1,345 @@
+{
+  "url": "https://signdesk-iris5.2-31-119-135.sslip.io/",
+  "modeButton": "Demo: add a key",
+  "confirmMs": 28851,
+  "replyMs": 1603,
+  "replyVideo": "samples/replies/ready-20.mp4",
+  "customerText": "Customer\nYour turn\nIs this what you signed?\n\nStaff cannot see it yet. Tap a line to fix it.\n\nFix line 1:\nHello, I'm Deaf.\nFix line 2:\nI need to refill my lisinopril, 10 milligrams.\nFix line 3:\nI'm allergic to penicillin.\nFix line 4:\nPlease text me when it's ready.\n\nTranslated by IRIS 5. iris.5.glance, 27.0 s, relative score 0.97\n\nYes, show staff\nNo, sign again\nEmergency\nI want an interpreter\nType instead",
+  "inspector": "API inspector\nClose\n\nThese are real calls to api.sign-speak.com, sent through the SignDesk server. Look up any request-id with Sign-Speak.\n\nKeys, video bytes and URL signatures are removed before anything is shown here.\n\nLive\nGET /v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552\n200\n267 ms\nreq_d361a75fa527451f96eb42940382bf08\nLive\nGET /v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552\n200\n264 ms\nreq_51659b4c51204f63b3f0f7dba9669db6\nLive\nGET /v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552\n200\n264 ms\nreq_2f3efa3aeded47c0bcfe6279e63ef648\nLive\nGET /v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552\n200\n262 ms\nreq_0a90bf6c4c244a9dbc085aac360704d9\nLive\nGET /v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552\n200\n273 ms\nreq_21d5956acbef4197a4d894431e02446e\nLive\nGET /v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552\n200\n268 ms\nreq_e50b8e9b2fca4afbb4d319f0a8e9e12d\nLive\nGET /v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552\n200\n268 ms\nreq_d8868947519a459d8c2d953dd3d80ed7\nLive\nGET /v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552\n200\n278 ms\nreq_fe6a357100244a02a37db3c9d6b4a2a9\nLive\nGET /v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552\n200\n263 ms\nreq_7f08df3914274c33a32f51ced04d753e\nLive\nGET /v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552\n200\n272 ms\nreq_4bd34cf974404b1b97ac86c870559cc5\nLive\nPOST /v1/sign/translations\n202\n1314 ms\nreq_a0f4d4069a784a889c1c4269eebbd255",
+  "keyInPage": false,
+  "calls": [
+    {
+      "at": "2026-12-30T09:21:50.189Z",
+      "method": "GET",
+      "path": "/api/config",
+      "status": 200,
+      "requestId": null,
+      "request": null,
+      "response": {
+        "app": "signdesk",
+        "serverKey": true
+      }
+    },
+    {
+      "at": "2026-12-30T09:21:51.755Z",
+      "method": "POST",
+      "path": "/api/v1/sign/translations",
+      "status": 202,
+      "requestId": "req_a0f4d4069a784a889c1c4269eebbd255",
+      "request": {
+        "model": "iris.5.glance",
+        "input": {
+          "data": "<base64 video omitted>",
+          "mime_type": "video/mp4"
+        },
+        "hint": "A Deaf customer at a pharmacy counter: prescriptions, refills, medication names, doses, allergies.",
+        "response_format": "json"
+      },
+      "response": {
+        "caption_file": null,
+        "completed_at": null,
+        "confidence": null,
+        "created_at": 1798622511,
+        "error": null,
+        "id": "slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+        "language": "en",
+        "metadata": null,
+        "model": "iris.5.glance",
+        "object": "sign.translation",
+        "segments": [],
+        "sign_language": "ase",
+        "started_at": null,
+        "status": "queued",
+        "text": null,
+        "usage": null
+      }
+    },
+    {
+      "at": "2026-12-30T09:21:52.726Z",
+      "method": "GET",
+      "path": "/api/v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+      "status": 200,
+      "requestId": "req_4bd34cf974404b1b97ac86c870559cc5",
+      "request": null,
+      "response": {
+        "caption_file": null,
+        "completed_at": null,
+        "confidence": null,
+        "created_at": 1798622511,
+        "error": null,
+        "id": "slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+        "language": "en",
+        "metadata": null,
+        "model": "iris.5.glance",
+        "object": "sign.translation",
+        "segments": [],
+        "sign_language": "ase",
+        "started_at": 1798622511,
+        "status": "in_progress",
+        "text": null,
+        "usage": null
+      }
+    },
+    {
+      "at": "2026-12-30T09:21:53.970Z",
+      "method": "GET",
+      "path": "/api/v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+      "status": 200,
+      "requestId": "req_7f08df3914274c33a32f51ced04d753e",
+      "request": null,
+      "response": {
+        "caption_file": null,
+        "completed_at": null,
+        "confidence": null,
+        "created_at": 1798622511,
+        "error": null,
+        "id": "slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+        "language": "en",
+        "metadata": null,
+        "model": "iris.5.glance",
+        "object": "sign.translation",
+        "segments": [],
+        "sign_language": "ase",
+        "started_at": 1798622511,
+        "status": "in_progress",
+        "text": null,
+        "usage": null
+      }
+    },
+    {
+      "at": "2026-12-30T09:21:55.618Z",
+      "method": "GET",
+      "path": "/api/v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+      "status": 200,
+      "requestId": "req_fe6a357100244a02a37db3c9d6b4a2a9",
+      "request": null,
+      "response": {
+        "caption_file": null,
+        "completed_at": null,
+        "confidence": null,
+        "created_at": 1798622511,
+        "error": null,
+        "id": "slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+        "language": "en",
+        "metadata": null,
+        "model": "iris.5.glance",
+        "object": "sign.translation",
+        "segments": [],
+        "sign_language": "ase",
+        "started_at": 1798622511,
+        "status": "in_progress",
+        "text": null,
+        "usage": null
+      }
+    },
+    {
+      "at": "2026-12-30T09:21:57.809Z",
+      "method": "GET",
+      "path": "/api/v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+      "status": 200,
+      "requestId": "req_d8868947519a459d8c2d953dd3d80ed7",
+      "request": null,
+      "response": {
+        "caption_file": null,
+        "completed_at": null,
+        "confidence": null,
+        "created_at": 1798622511,
+        "error": null,
+        "id": "slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+        "language": "en",
+        "metadata": null,
+        "model": "iris.5.glance",
+        "object": "sign.translation",
+        "segments": [],
+        "sign_language": "ase",
+        "started_at": 1798622511,
+        "status": "in_progress",
+        "text": null,
+        "usage": null
+      }
+    },
+    {
+      "at": "2026-12-30T09:22:00.767Z",
+      "method": "GET",
+      "path": "/api/v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+      "status": 200,
+      "requestId": "req_e50b8e9b2fca4afbb4d319f0a8e9e12d",
+      "request": null,
+      "response": {
+        "caption_file": null,
+        "completed_at": null,
+        "confidence": null,
+        "created_at": 1798622511,
+        "error": null,
+        "id": "slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+        "language": "en",
+        "metadata": null,
+        "model": "iris.5.glance",
+        "object": "sign.translation",
+        "segments": [],
+        "sign_language": "ase",
+        "started_at": 1798622511,
+        "status": "in_progress",
+        "text": null,
+        "usage": null
+      }
+    },
+    {
+      "at": "2026-12-30T09:22:04.041Z",
+      "method": "GET",
+      "path": "/api/v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+      "status": 200,
+      "requestId": "req_21d5956acbef4197a4d894431e02446e",
+      "request": null,
+      "response": {
+        "caption_file": null,
+        "completed_at": null,
+        "confidence": null,
+        "created_at": 1798622511,
+        "error": null,
+        "id": "slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+        "language": "en",
+        "metadata": null,
+        "model": "iris.5.glance",
+        "object": "sign.translation",
+        "segments": [],
+        "sign_language": "ase",
+        "started_at": 1798622511,
+        "status": "in_progress",
+        "text": null,
+        "usage": null
+      }
+    },
+    {
+      "at": "2026-12-30T09:22:07.303Z",
+      "method": "GET",
+      "path": "/api/v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+      "status": 200,
+      "requestId": "req_0a90bf6c4c244a9dbc085aac360704d9",
+      "request": null,
+      "response": {
+        "caption_file": null,
+        "completed_at": null,
+        "confidence": null,
+        "created_at": 1798622511,
+        "error": null,
+        "id": "slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+        "language": "en",
+        "metadata": null,
+        "model": "iris.5.glance",
+        "object": "sign.translation",
+        "segments": [],
+        "sign_language": "ase",
+        "started_at": 1798622511,
+        "status": "in_progress",
+        "text": null,
+        "usage": null
+      }
+    },
+    {
+      "at": "2026-12-30T09:22:10.564Z",
+      "method": "GET",
+      "path": "/api/v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+      "status": 200,
+      "requestId": "req_2f3efa3aeded47c0bcfe6279e63ef648",
+      "request": null,
+      "response": {
+        "caption_file": null,
+        "completed_at": null,
+        "confidence": null,
+        "created_at": 1798622511,
+        "error": null,
+        "id": "slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+        "language": "en",
+        "metadata": null,
+        "model": "iris.5.glance",
+        "object": "sign.translation",
+        "segments": [],
+        "sign_language": "ase",
+        "started_at": 1798622511,
+        "status": "in_progress",
+        "text": null,
+        "usage": null
+      }
+    },
+    {
+      "at": "2026-12-30T09:22:13.836Z",
+      "method": "GET",
+      "path": "/api/v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+      "status": 200,
+      "requestId": "req_51659b4c51204f63b3f0f7dba9669db6",
+      "request": null,
+      "response": {
+        "caption_file": null,
+        "completed_at": null,
+        "confidence": null,
+        "created_at": 1798622511,
+        "error": null,
+        "id": "slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+        "language": "en",
+        "metadata": null,
+        "model": "iris.5.glance",
+        "object": "sign.translation",
+        "segments": [],
+        "sign_language": "ase",
+        "started_at": 1798622511,
+        "status": "in_progress",
+        "text": null,
+        "usage": null
+      }
+    },
+    {
+      "at": "2026-12-30T09:22:17.120Z",
+      "method": "GET",
+      "path": "/api/v1/sign/translations/slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+      "status": 200,
+      "requestId": "req_d361a75fa527451f96eb42940382bf08",
+      "request": null,
+      "response": {
+        "caption_file": null,
+        "completed_at": 1798622534,
+        "confidence": 0.9666908902146132,
+        "created_at": 1798622511,
+        "error": null,
+        "id": "slrtx_40e0ae8a433143fa8a3dc6a51b7f5552",
+        "language": "en",
+        "metadata": null,
+        "model": "iris.5.glance",
+        "object": "sign.translation",
+        "segments": [
+          {
+            "end": 1.067,
+            "id": "seg_cead7c733f3a4cf7b994262894061d71",
+            "start": 0.3,
+            "text": "Hello, I'm Deaf."
+          },
+          {
+            "end": 5.2,
+            "id": "seg_d87e1f42beba492d8906456b920213ba",
+            "start": 1.233,
+            "text": "I need to refill my lisinopril, 10 milligrams."
+          },
+          {
+            "end": 7.867,
+            "id": "seg_fb0d9be8902a453ca1015a30f6a4f45f",
+            "start": 5.367,
+            "text": "I'm allergic to penicillin."
+          },
+          {
+            "end": 9.733,
+            "id": "seg_3c2ae5294076416a807fffb5b0eb11b6",
+            "start": 8.033,
+            "text": "Please text me when it's ready."
+          }
+        ],
+        "sign_language": "ase",
+        "started_at": 1798622511,
+        "status": "completed",
+        "text": "Hello, I'm Deaf. I need to refill my lisinopril, 10 milligrams. I'm allergic to penicillin. Please text me when it's ready.",
+        "usage": {
+          "input_seconds": 9.8
+        }
+      }
+    }
+  ]
+}
